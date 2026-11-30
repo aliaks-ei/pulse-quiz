@@ -80,28 +80,21 @@ describe("readMediaDimensions", () => {
 
   it("reads and rounds image dimensions", async () => {
     ImageStub.config = { width: 1920.4, height: 1080.6, fail: false }
-    const dims = await readMediaDimensions(imageFile, {
-      kind: "image",
-      url: "blob:provided",
-    })
+    const dims = await readMediaDimensions(imageFile, { kind: "image" })
     expect(dims).toEqual({ width: 1920, height: 1081 })
   })
 
   it("returns null when the image fails to load", async () => {
     ImageStub.config = { width: 0, height: 0, fail: true }
-    expect(
-      await readMediaDimensions(imageFile, { kind: "image", url: "blob:x" }),
-    ).toBeNull()
+    expect(await readMediaDimensions(imageFile, { kind: "image" })).toBeNull()
   })
 
   it("returns null when dimensions are not usable", async () => {
     ImageStub.config = { width: 0, height: 0, fail: false }
-    expect(
-      await readMediaDimensions(imageFile, { kind: "image", url: "blob:x" }),
-    ).toBeNull()
+    expect(await readMediaDimensions(imageFile, { kind: "image" })).toBeNull()
   })
 
-  it("creates and revokes an object URL when none is supplied", async () => {
+  it("creates and revokes an object URL for the selected file", async () => {
     ImageStub.config = { width: 10, height: 10, fail: false }
     await readMediaDimensions(imageFile, { kind: "image" })
 
@@ -109,10 +102,10 @@ describe("readMediaDimensions", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake")
   })
 
-  it("does not revoke a caller-supplied url", async () => {
-    ImageStub.config = { width: 10, height: 10, fail: false }
-    await readMediaDimensions(imageFile, { kind: "image", url: "blob:keep" })
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+  it("revokes the object URL when the image fails to load", async () => {
+    ImageStub.config = { width: 0, height: 0, fail: true }
+    await readMediaDimensions(imageFile, { kind: "image" })
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake")
   })
 
   it("reads video dimensions via a video element", async () => {
@@ -122,10 +115,7 @@ describe("readMediaDimensions", () => {
       videoStub as unknown as HTMLElement,
     )
 
-    const dims = await readMediaDimensions(videoFile, {
-      kind: "video",
-      url: "blob:video",
-    })
+    const dims = await readMediaDimensions(videoFile, { kind: "video" })
     expect(dims).toEqual({ width: 640, height: 480 })
   })
 })

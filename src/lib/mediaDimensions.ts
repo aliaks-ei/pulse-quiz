@@ -51,19 +51,18 @@ function readVideoDimensions(url: string) {
 
 export async function readMediaDimensions(
   file: File,
-  options: { url?: string; kind?: MediaKind } = {},
+  options: { kind?: MediaKind } = {},
 ) {
   const kind = options.kind ?? detectMediaKind(file)
   if (kind !== "image" && kind !== "video") return null
 
-  const shouldRevoke = !options.url
-  const url = options.url ?? URL.createObjectURL(file)
+  const url = URL.createObjectURL(file)
 
   try {
     return kind === "image"
       ? await readImageDimensions(url)
       : await readVideoDimensions(url)
   } finally {
-    if (shouldRevoke) URL.revokeObjectURL(url)
+    URL.revokeObjectURL(url)
   }
 }

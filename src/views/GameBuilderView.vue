@@ -482,10 +482,7 @@ async function replaceMedia(
   const previewUrl = URL.createObjectURL(file)
   try {
     const kind = detectMediaKind(file)
-    const dimensions = await readMediaDimensions(file, {
-      kind,
-      url: previewUrl,
-    })
+    const dimensions = await readMediaDimensions(file, { kind })
     localPreviews.value[questionId] = {
       ...localPreviews.value[questionId],
       [field]: { kind, path: "", publicUrl: previewUrl, ...(dimensions ?? {}) },
