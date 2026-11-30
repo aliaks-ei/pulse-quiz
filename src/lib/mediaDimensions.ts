@@ -59,6 +59,8 @@ export async function readMediaDimensions(
   const url = URL.createObjectURL(file)
 
   try {
+    if (!url.startsWith("blob:") || /["'&<>]/.test(url)) return null
+
     return kind === "image"
       ? await readImageDimensions(url)
       : await readVideoDimensions(url)

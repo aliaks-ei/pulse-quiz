@@ -108,6 +108,18 @@ describe("readMediaDimensions", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake")
   })
 
+  it.each(["https://example.com/clip.mp4", "blob:invalid&name"])(
+    "rejects an unexpected media URL before using a DOM element",
+    async (url) => {
+      vi.mocked(URL.createObjectURL).mockReturnValueOnce(url)
+      const createElement = vi.spyOn(document, "createElement")
+
+      expect(await readMediaDimensions(videoFile, { kind: "video" })).toBeNull()
+      expect(createElement).not.toHaveBeenCalled()
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith(url)
+    },
+  )
+
   it("reads video dimensions via a video element", async () => {
     const videoStub = makeVideoStub()
     videoStub.config = { width: 640, height: 480, fail: false }
