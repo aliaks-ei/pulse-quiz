@@ -7,6 +7,8 @@ import PageShell from "@/components/layout/PageShell.vue"
 import PageHeader from "@/components/layout/PageHeader.vue"
 import Spinner from "@/components/ui/Spinner.vue"
 import Button from "@/components/ui/Button.vue"
+import { setAppLocale } from "@/i18n"
+import { getUserFacingError } from "@/lib/userFacingError"
 import { normalizeNextPath } from "@/lib/utils"
 import { useAuthStore } from "@/stores/auth"
 
@@ -23,6 +25,8 @@ const nextPath = computed(() =>
   ),
 )
 
+if (route.query.locale === "ru") setAppLocale("ru")
+
 onMounted(() => {
   void finishSignIn()
 })
@@ -35,10 +39,10 @@ async function finishSignIn() {
     await authStore.waitForHostSession(8000)
     await router.replace(nextPath.value)
   } catch (authError) {
-    error.value =
-      authError instanceof Error
-        ? authError.message
-        : t("authCallbackView.fallbackError")
+    error.value = getUserFacingError(
+      authError,
+      "authCallbackView.fallbackError",
+    )
   }
 }
 </script>

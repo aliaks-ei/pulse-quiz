@@ -90,6 +90,7 @@ export const beMarketingMessages = {
     tryAnotherCode: "Увесці код яшчэ раз",
   },
   lobbyView: {
+    startError: "Не ўдалося пачаць гульню. Паспрабуйце яшчэ раз.",
     waitingRoom: "Чакаем гульцоў",
     joinTitle: "Увайдзіце ў гульню з тэлефона",
     stepWebsite: "Адкрыйце гэты сайт:",

@@ -101,6 +101,9 @@ export const enCoreMessages = {
     remainingAria: "Time: {label}",
   },
   avatars: {
+    uploadTypeError: "Choose a PNG, JPEG, or WebP image.",
+    uploadSizeError: "Avatar images must be 10 MB or smaller.",
+    uploadCompressionError: "Choose a smaller photo.",
     choose: "Choose a picture",
     previous: "Previous pictures",
     next: "Next pictures",
@@ -147,6 +150,9 @@ export const enCoreMessages = {
     onScreen: "On the TV: {phase}",
   },
   media: {
+    audioLabel: "Audio",
+    videoLabel: "Video",
+    playVideo: "Play video",
     assetAlt: "Picture",
   },
   storeErrors: {

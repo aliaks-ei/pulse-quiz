@@ -34,6 +34,7 @@ vi.mock("@/stores/serverClock", () => ({
   serverNow: () => 0,
 }))
 
+import { translate } from "@/i18n"
 import { gameService } from "@/services/gameService"
 import { primeSessionSnapshot, useSessionStore } from "@/stores/session"
 import {
@@ -135,7 +136,7 @@ describe("session store", () => {
       await expect(store.loadSession("session-1")).rejects.toThrow(
         "load failed",
       )
-      expect(store.error).toBe("load failed")
+      expect(store.error).toBe(translate("storeErrors.sessionLoad"))
       expect(store.isLoading).toBe(false)
     })
   })

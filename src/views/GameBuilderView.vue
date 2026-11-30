@@ -33,6 +33,7 @@ import {
 import { computeSourceHash } from "@/lib/localized"
 import { detectMediaKind } from "@/lib/mediaKind"
 import { readMediaDimensions } from "@/lib/mediaDimensions"
+import { getUserFacingError } from "@/lib/userFacingError"
 import { gameService, validateQuestionMediaFile } from "@/services/gameService"
 import { useGameBuilderStore } from "@/stores/gameBuilder"
 import {
@@ -50,6 +51,7 @@ const route = useRoute()
 const router = useRouter()
 const isLoadingGame = ref(false)
 const loadError = ref<string | null>(null)
+const saveError = ref<string | null>(null)
 const mediaError = ref<{ key: string; message: string } | null>(null)
 const storageUsage = ref<{ usedBytes: number; limitBytes: number } | null>(null)
 const activeQuestionId = ref("")
@@ -397,6 +399,7 @@ watch(
   editingGameId,
   async () => {
     loadError.value = null
+    saveError.value = null
     localPreviews.value = {}
     mediaError.value = null
     pendingRemoval.value = null
@@ -411,10 +414,7 @@ watch(
         activeQuestionId.value = store.questions[0]?.id ?? ""
         step.value = 2
       } catch (error) {
-        loadError.value =
-          error instanceof Error
-            ? error.message
-            : t("gameBuilderView.loadError")
+        loadError.value = getUserFacingError(error, "gameBuilderView.loadError")
       } finally {
         isLoadingGame.value = false
       }
@@ -474,10 +474,7 @@ async function replaceMedia(
   } catch (error) {
     mediaError.value = {
       key,
-      message:
-        error instanceof Error
-          ? error.message
-          : t("gameBuilderView.uploadError"),
+      message: getUserFacingError(error, "gameBuilderView.uploadError"),
     }
     return
   }
@@ -508,10 +505,7 @@ async function replaceMedia(
   } catch (error) {
     mediaError.value = {
       key,
-      message:
-        error instanceof Error
-          ? error.message
-          : t("gameBuilderView.uploadError"),
+      message: getUserFacingError(error, "gameBuilderView.uploadError"),
     }
   } finally {
     delete localPreviews.value[questionId]?.[field]
@@ -537,10 +531,7 @@ async function removeMedia(questionId: string, field: MediaField) {
   } catch (error) {
     mediaError.value = {
       key,
-      message:
-        error instanceof Error
-          ? error.message
-          : t("gameBuilderView.removeMediaError"),
+      message: getUserFacingError(error, "gameBuilderView.removeMediaError"),
     }
   } finally {
     mediaPending.value.delete(key)
@@ -650,13 +641,18 @@ function undoQuestionRemoval() {
 }
 
 async function onSave() {
-  if (mediaPending.value.size) return
+  if (store.isSaving || mediaPending.value.size) return
+  saveError.value = null
   if (store.validationErrors.length) {
     step.value = 3
     return
   }
-  const gameId = await store.save()
-  await router.push(`/games/${gameId}`)
+  try {
+    const gameId = await store.save()
+    await router.push(`/games/${gameId}`)
+  } catch (error) {
+    saveError.value = getUserFacingError(error, "gameBuilderView.saveError")
+  }
 }
 
 const commonDuration = computed(() => {
@@ -1029,7 +1025,7 @@ function updateQuestionPoints(event: Event) {
                     <span class="sr-only">
                       {{
                         t("gameBuilderView.answerLabel", {
-                          number: answerLetters[optionIndex],
+                          letter: answerLetters[optionIndex],
                         })
                       }}
                     </span>
@@ -1438,6 +1434,9 @@ function updateQuestionPoints(event: Event) {
           </div>
         </details>
 
+        <p v-if="saveError" class="notice notice-error" role="alert">
+          {{ saveError }}
+        </p>
         <div
           class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-warm-border pt-5"
         >

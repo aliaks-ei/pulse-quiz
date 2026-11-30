@@ -15,6 +15,7 @@ import { useCopyToClipboard } from "@/composables/useCopyToClipboard"
 import { localizedText } from "@/i18n"
 import { buildInviteUrl } from "@/lib/utils"
 import { getCanonicalSessionRoute } from "@/lib/sessionHelpers"
+import { getUserFacingError } from "@/lib/userFacingError"
 import { getPhaseLabel } from "@/lib/uiCopy"
 import { gameService } from "@/services/gameService"
 import type {
@@ -117,10 +118,7 @@ onMounted(async () => {
     gameStatus.value = loadedStatus
     if (!loadedGame) error.value = t("gameManageView.loadError")
   } catch (loadError) {
-    error.value =
-      loadError instanceof Error
-        ? loadError.message
-        : t("gameManageView.loadError")
+    error.value = getUserFacingError(loadError, "gameManageView.loadError")
   } finally {
     isLoading.value = false
   }
@@ -149,10 +147,7 @@ async function launchSession() {
 
     await router.push(nextRoute)
   } catch (launchError) {
-    error.value =
-      launchError instanceof Error
-        ? launchError.message
-        : t("gameManageView.launchError")
+    error.value = getUserFacingError(launchError, "gameManageView.launchError")
   } finally {
     isLaunching.value = false
   }
@@ -184,10 +179,7 @@ async function endActiveSession() {
       activeHostConnected: false,
     }
   } catch (endError) {
-    error.value =
-      endError instanceof Error
-        ? endError.message
-        : t("gameManageView.endRoomError")
+    error.value = getUserFacingError(endError, "gameManageView.endRoomError")
   } finally {
     isEndingSession.value = false
   }
@@ -204,10 +196,7 @@ async function deleteTemplate() {
     isDeleteOpen.value = false
     await router.push("/library")
   } catch (deleteError) {
-    error.value =
-      deleteError instanceof Error
-        ? deleteError.message
-        : t("gameManageView.deleteError")
+    error.value = getUserFacingError(deleteError, "gameManageView.deleteError")
   } finally {
     isDeleting.value = false
   }

@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 
+import { getUserFacingError } from "@/lib/userFacingError"
 import AvatarPicker from "@/components/avatars/AvatarPicker.vue"
 import AvatarPortrait from "@/components/avatars/AvatarPortrait.vue"
 import PageShell from "@/components/layout/PageShell.vue"
@@ -67,10 +68,7 @@ onMounted(async () => {
       return
     }
 
-    error.value =
-      inviteError instanceof Error
-        ? inviteError.message
-        : t("joinView.openRoomError")
+    error.value = getUserFacingError(inviteError, "joinView.openRoomError")
   } finally {
     isLoadingInvite.value = false
   }
@@ -97,10 +95,7 @@ async function joinSession() {
       getCanonicalSessionRoute(snapshot.session.id, snapshot.session.phase),
     )
   } catch (joinError) {
-    error.value =
-      joinError instanceof Error
-        ? joinError.message
-        : t("joinView.joinRoomError")
+    error.value = getUserFacingError(joinError, "joinView.joinRoomError")
   } finally {
     isJoining.value = false
   }
@@ -147,10 +142,10 @@ async function handleAvatarInput(event: Event) {
     ].slice(0, 10)
   } catch (uploadError) {
     URL.revokeObjectURL(previewUrl)
-    avatarUploadError.value =
-      uploadError instanceof Error
-        ? uploadError.message
-        : t("avatars.uploadFailed")
+    avatarUploadError.value = getUserFacingError(
+      uploadError,
+      "avatars.uploadFailed",
+    )
   } finally {
     isUploadingAvatar.value = false
   }

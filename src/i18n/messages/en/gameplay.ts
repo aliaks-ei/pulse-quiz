@@ -94,6 +94,8 @@ export const enGameplayMessages = {
     waitingForHost: "Wait for the next round to start.",
   },
   resultsView: {
+    youTied: "You shared first place!",
+    playAgainError: "Could not open a new game. Try again.",
     finished: "The game is over",
     kicker: "Final scores",
     title: "Final scores",

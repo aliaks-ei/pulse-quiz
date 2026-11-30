@@ -9,6 +9,7 @@ import type { QuestionMedia } from "@/types/domain"
 
 const { t } = useI18n()
 const titleId = useId()
+const formatsId = useId()
 const dialogTitleId = useId()
 const fileInput = useTemplateRef<HTMLInputElement>("fileInput")
 const dialog = useTemplateRef<HTMLDialogElement>("dialog")
@@ -48,11 +49,10 @@ watch(
 </script>
 
 <template>
-  <section
-    class="grid min-w-0 content-start gap-2"
-    :aria-labelledby="hasMedia ? titleId : undefined"
-  >
-    <h3 v-if="hasMedia" :id="titleId" class="field-label">{{ title }}</h3>
+  <section class="grid min-w-0 content-start gap-2" :aria-labelledby="titleId">
+    <h3 :id="titleId" :class="hasMedia ? 'field-label' : 'sr-only'">
+      {{ title }}
+    </h3>
     <button
       type="button"
       class="relative min-h-[48px] max-w-full rounded-xl border text-left text-sm font-bold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-wait aria-disabled:opacity-70"
@@ -66,8 +66,9 @@ watch(
       :aria-label="
         hasMedia
           ? `${t('gameBuilderView.viewOrChangeMedia')} · ${title}`
-          : undefined
+          : `${addLabel} · ${title}`
       "
+      :aria-describedby="hasMedia ? undefined : formatsId"
       @click="activate"
     >
       <template v-if="media?.publicUrl && media.kind !== 'audio'">
@@ -94,6 +95,9 @@ watch(
         {{ hasMedia ? t("gameBuilderView.viewOrChangeMedia") : addLabel }}
       </template>
     </button>
+    <p v-if="!hasMedia" :id="formatsId" class="field-hint">
+      {{ t("gameBuilderView.mediaFormats") }}
+    </p>
     <template v-if="!previewOpen">
       <p v-if="busy" class="field-hint" role="status">
         {{ t("common.working") }}

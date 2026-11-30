@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 
+import { getUserFacingError } from "@/lib/userFacingError"
 import FinalResultsPanel from "@/components/play/FinalResultsPanel.vue"
 import GameplayTransition from "@/components/play/GameplayTransition.vue"
 import LeaderboardPhase from "@/components/play/LeaderboardPhase.vue"
@@ -161,10 +162,7 @@ onMounted(async () => {
 
     resumeWalkthroughSync()
   } catch (loadError) {
-    error.value =
-      loadError instanceof Error
-        ? loadError.message
-        : t("walkthroughView.loadError")
+    error.value = getUserFacingError(loadError, "walkthroughView.loadError")
   } finally {
     isLoading.value = false
   }
@@ -210,9 +208,12 @@ async function exitWalkthrough() {
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 flex-wrap items-center gap-2">
-          <Badge tone="default">{{ t("walkthroughView.privateBadge") }}</Badge>
-          <p class="text-base font-bold text-[color:var(--text-muted)]">
-            {{ phaseLabel || t("walkthroughView.badge") }}
+          <Badge tone="default">{{ t("walkthroughView.badge") }}</Badge>
+          <p
+            v-if="phaseLabel"
+            class="text-base font-bold text-[color:var(--text-muted)]"
+          >
+            {{ phaseLabel }}
           </p>
         </div>
 
@@ -267,6 +268,9 @@ async function exitWalkthrough() {
           </Button>
         </div>
       </div>
+      <p class="mt-2 text-sm text-[color:var(--text-muted)]">
+        {{ t("walkthroughView.body") }}
+      </p>
     </header>
 
     <div
@@ -360,7 +364,7 @@ async function exitWalkthrough() {
       padded="lg"
       class="mx-auto mt-8 max-w-3xl text-center text-[color:var(--text-muted)]"
     >
-      <Badge tone="default">{{ t("walkthroughView.privateBadge") }}</Badge>
+      <Badge tone="default">{{ t("walkthroughView.badge") }}</Badge>
       <h1 class="app-title mt-5 font-display font-semibold text-foreground">
         {{ t("walkthroughView.emptyTitle") }}
       </h1>

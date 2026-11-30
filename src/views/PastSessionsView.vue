@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 
+import { getUserFacingError } from "@/lib/userFacingError"
 import PastSessionsListSkeleton from "@/components/pastSessions/PastSessionsListSkeleton.vue"
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue"
 import PageShell from "@/components/layout/PageShell.vue"
@@ -54,10 +55,7 @@ async function loadSessions() {
   try {
     sessions.value = await gameService.listPastSessions()
   } catch (loadError) {
-    error.value =
-      loadError instanceof Error
-        ? loadError.message
-        : t("pastSessionsView.loadError")
+    error.value = getUserFacingError(loadError, "pastSessionsView.loadError")
   } finally {
     isLoading.value = false
   }
@@ -74,10 +72,10 @@ async function confirmDelete() {
     pendingDelete.value = null
     await loadSessions()
   } catch (deleteError) {
-    error.value =
-      deleteError instanceof Error
-        ? deleteError.message
-        : t("pastSessionsView.deleteError")
+    error.value = getUserFacingError(
+      deleteError,
+      "pastSessionsView.deleteError",
+    )
   } finally {
     isDeleting.value = false
   }

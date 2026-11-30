@@ -109,6 +109,11 @@ export const plManagementMessages = {
       "Gra skończy się dla wszystkich. Twój quiz nie zostanie usunięty.",
   },
   gameBuilderView: {
+    mediaFormats: "Wybierz obraz, plik audio lub film.",
+    mediaSizeError: "Wybierz plik o rozmiarze do 25 MB.",
+    storageQuotaError:
+      "Brak miejsca. Wykorzystano {used} z {limit} MB. Usuń niepotrzebne pliki i spróbuj ponownie.",
+    saveError: "Nie udało się zapisać quizu. Spróbuj ponownie.",
     step1Name: "Nazwa",
     step2Name: "Pytania",
     step3Name: "Sprawdź i zapisz",
@@ -127,7 +132,7 @@ export const plManagementMessages = {
     questionLabel: "Treść pytania",
     questionPlaceholder: "Wpisz treść pytania",
     answersLegend: "Wpisz cztery odpowiedzi. Zaznacz jedną poprawną.",
-    answerLabel: "Odpowiedź {number}",
+    answerLabel: "Odpowiedź {letter}",
     answerPlaceholder: "Wpisz odpowiedź {letter}",
     questionCount: "{count} pytanie | {count} pytania | {count} pytań",
     reviewQuestions: "Sprawdź pytania",

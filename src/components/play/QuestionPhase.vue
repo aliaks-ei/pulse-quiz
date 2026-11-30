@@ -23,6 +23,7 @@ const props = defineProps<{
   isWaitingState: boolean
   answerLocked: boolean
   isSubmitting: boolean
+  answerError?: string | null
   selectedOptionId: string | null
   submittedIsCorrect?: boolean | null
   submittedPoints?: number | null
@@ -283,11 +284,19 @@ function playerOptionState(optionId: string) {
         role="status"
         aria-live="polite"
       >
-        <Check class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        <span>
-          <b>{{ t("questionPhase.lockedIn") }}</b>
-          {{ t("questionPhase.waitingBody") }}
-        </span>
+        <template v-if="isSubmitting">
+          {{ t("common.saving") }}
+        </template>
+        <template v-else>
+          <Check class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <span>
+            <b>{{ t("questionPhase.lockedIn") }}</b>
+            {{ t("questionPhase.waitingBody") }}
+          </span>
+        </template>
+      </p>
+      <p v-else-if="answerError" class="notice notice-error" role="alert">
+        {{ answerError }}
       </p>
 
       <h1

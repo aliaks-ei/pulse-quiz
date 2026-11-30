@@ -113,6 +113,7 @@ watch(
     />
     <audio
       v-else-if="props.media.kind === 'audio'"
+      :aria-label="t('media.audioLabel')"
       :src="props.media.publicUrl"
       class="w-full bg-white/70"
       :class="isPreview ? 'block p-2' : 'p-5'"
@@ -121,6 +122,7 @@ watch(
     <video
       v-else
       ref="videoRef"
+      :aria-label="t('media.videoLabel')"
       :src="props.media.publicUrl"
       class="h-full w-full bg-white/70"
       :class="[
@@ -144,7 +146,7 @@ watch(
         class="rounded-full border border-white/16 bg-white/92 px-5 py-2 text-sm font-semibold text-foreground shadow-[0_12px_28px_rgba(0,0,0,0.18)] transition hover:bg-white"
         @click="playVideo"
       >
-        Play reveal video
+        {{ t("media.playVideo") }}
       </button>
     </div>
   </div>

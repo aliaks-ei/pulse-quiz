@@ -1,3 +1,5 @@
+import { UserFacingError } from "@/lib/userFacingError"
+
 export const MAX_AVATAR_SOURCE_BYTES = 10 * 1024 * 1024
 export const MAX_AVATAR_OUTPUT_BYTES = 1024 * 1024
 export const AVATAR_OUTPUT_SIZE = 512
@@ -6,11 +8,17 @@ const ALLOWED_AVATAR_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 
 export function validateAvatarSourceFile(file: File) {
   if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
-    throw new Error("Choose a PNG, JPEG, or WebP image.")
+    throw new UserFacingError(
+      "avatars.uploadTypeError",
+      "Choose a PNG, JPEG, or WebP image.",
+    )
   }
 
   if (file.size > MAX_AVATAR_SOURCE_BYTES) {
-    throw new Error("Avatar images must be 10 MB or smaller.")
+    throw new UserFacingError(
+      "avatars.uploadSizeError",
+      "Avatar images must be 10 MB or smaller.",
+    )
   }
 }
 
@@ -66,7 +74,10 @@ export async function normalizeAvatarImage(file: File): Promise<File> {
 
     const normalized = await toBlob(canvas)
     if (normalized.size > MAX_AVATAR_OUTPUT_BYTES) {
-      throw new Error("This avatar could not be compressed below 1 MB.")
+      throw new UserFacingError(
+        "avatars.uploadCompressionError",
+        "This avatar could not be compressed below 1 MB.",
+      )
     }
 
     return new File([normalized], "avatar.webp", { type: "image/webp" })

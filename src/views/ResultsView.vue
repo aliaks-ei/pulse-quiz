@@ -9,11 +9,13 @@ import SurfacePanel from "@/components/ui/SurfacePanel.vue"
 import { useSessionLifecycle } from "@/composables/useSessionLifecycle"
 import { localizedText } from "@/i18n"
 import { getCanonicalSessionRoute } from "@/lib/sessionHelpers"
+import { getUserFacingError } from "@/lib/userFacingError"
 import { gameService } from "@/services/gameService"
 
 const { sessionStore } = useSessionLifecycle()
 const router = useRouter()
 const isRestarting = ref(false)
+const restartError = ref<string | null>(null)
 
 const leaderboardEntries = computed(() => sessionStore.leaderboard)
 const isHost = computed(() => sessionStore.viewerRole === "host")
@@ -28,10 +30,13 @@ async function playAgain() {
   if (!sessionStore.game || isRestarting.value) return
 
   isRestarting.value = true
+  restartError.value = null
 
   try {
     const session = await gameService.startSession(sessionStore.game.id)
     await router.push(getCanonicalSessionRoute(session.sessionId, "lobby"))
+  } catch (error) {
+    restartError.value = getUserFacingError(error, "resultsView.playAgainError")
   } finally {
     isRestarting.value = false
   }
@@ -51,8 +56,13 @@ async function playAgain() {
     <FinalResultsPanel
       :title="localizedGameTitle"
       :leaderboard-entries="leaderboardEntries"
+      :current-player-id="sessionStore.snapshot?.currentPlayerId ?? null"
+      :viewer-role="sessionStore.viewerRole"
     >
       <template #actions>
+        <p v-if="restartError" class="notice notice-error mt-5" role="alert">
+          {{ restartError }}
+        </p>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Button
             v-if="isHost"

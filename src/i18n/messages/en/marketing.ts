@@ -90,6 +90,7 @@ export const enMarketingMessages = {
     tryAnotherCode: "Type the code again",
   },
   lobbyView: {
+    startError: "Could not start the game. Try again.",
     waitingRoom: "Waiting for players",
     joinTitle: "Join the game on your phone",
     stepWebsite: "Open this website:",

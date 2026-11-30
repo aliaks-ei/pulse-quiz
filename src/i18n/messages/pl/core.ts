@@ -103,6 +103,9 @@ export const plCoreMessages = {
     remainingAria: "Czas: {label}",
   },
   avatars: {
+    uploadTypeError: "Wybierz zdjęcie w formacie PNG, JPEG lub WebP.",
+    uploadSizeError: "Wybierz zdjęcie o rozmiarze do 10 MB.",
+    uploadCompressionError: "Wybierz mniejsze zdjęcie.",
     choose: "Wybierz obrazek",
     previous: "Poprzednie obrazki",
     next: "Następne obrazki",
@@ -149,6 +152,9 @@ export const plCoreMessages = {
     onScreen: "Na telewizorze: {phase}",
   },
   media: {
+    audioLabel: "Nagranie audio",
+    videoLabel: "Film",
+    playVideo: "Odtwórz film",
     assetAlt: "Obrazek",
   },
   storeErrors: {
