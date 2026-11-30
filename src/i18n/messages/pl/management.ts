@@ -65,6 +65,8 @@ export const plManagementMessages = {
     badge: "Quiz",
     body: "Rozpocznij grę, zmień pytania albo wypróbuj quiz samodzielnie.",
     questions: "Pytania",
+    questionsHint: "Wybierz pytanie, aby zobaczyć odpowiedzi.",
+    noQuestions: "Dodaj pytanie przed rozpoczęciem gry.",
     updated: "Zmieniony",
     defaultQuestionPoints: "Punkty za dobrą odpowiedź",
     room: "Gra",

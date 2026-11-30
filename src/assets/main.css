@@ -68,6 +68,8 @@
   --color-text-inverse-body: #f3e5d6;
   --color-text-inverse-muted: #dbc7b7;
 
+  --container-host: 84rem;
+
   --radius: 1rem;
   --radius-xs: 0.6rem;
   --radius-sm: 0.75rem;

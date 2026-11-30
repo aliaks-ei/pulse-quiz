@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import { useGameBuilderStore } from "@/stores/gameBuilder"
 
-describe("gameBuilder store - translations", () => {
+describe("gameBuilder store", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
   })
@@ -17,6 +17,55 @@ describe("gameBuilder store - translations", () => {
     expect(store.questions[0].revealTextI18n).toEqual({})
     expect(store.questions[0].options[0].textI18n).toEqual({})
     expect(store.sections[0].titleI18n).toEqual({})
+  })
+
+  it("appends, reorders and removes questions in a single list", () => {
+    const store = useGameBuilderStore()
+    store.reset()
+    const firstId = store.questions[0].id
+    const secondId = store.addQuestion()
+    const thirdId = store.addQuestion()
+
+    store.moveQuestion(secondId, -1)
+    store.removeQuestion(firstId)
+
+    expect(store.sections).toHaveLength(1)
+    expect(store.sections[0].questionIds).toEqual([secondId, thirdId])
+    expect(store.questions.map(({ id, position }) => [id, position])).toEqual([
+      [secondId, 0],
+      [thirdId, 1],
+    ])
+  })
+
+  it("reorders across an existing round break and removes an emptied round", () => {
+    const store = useGameBuilderStore()
+    store.reset()
+    const firstId = store.questions[0].id
+    const secondId = store.addQuestion()
+    const firstSection = store.sections[0]
+    store.sections = [
+      { ...firstSection, questionIds: [firstId] },
+      {
+        ...firstSection,
+        id: "existing-round",
+        questionIds: [secondId],
+        intermissionMode: "timer",
+        intermissionSeconds: 30,
+      },
+    ]
+
+    store.moveQuestion(secondId, -1)
+
+    expect(store.sections.map(({ questionIds }) => questionIds)).toEqual([
+      [secondId],
+      [firstId],
+    ])
+    expect(store.sections[1].intermissionSeconds).toBe(30)
+    expect(store.questions.map(({ id }) => id)).toEqual([secondId, firstId])
+
+    store.removeQuestion(firstId)
+    expect(store.sections.map(({ id }) => id)).toEqual([firstSection.id])
+    expect(store.questions[0].position).toBe(0)
   })
 
   it("validates default answer reveal duration", () => {

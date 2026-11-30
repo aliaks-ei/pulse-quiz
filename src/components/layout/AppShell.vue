@@ -256,8 +256,10 @@ function signOutFromMenu(close: () => void) {
     </div>
 
     <main
-      class="relative w-full"
-      :style="{ paddingTop: showTopChrome ? `${topChromeHeight}px` : '0px' }"
+      class="relative w-full pt-[var(--app-header-height)]"
+      :style="{
+        '--app-header-height': showTopChrome ? `${topChromeHeight}px` : '0px',
+      }"
     >
       <div
         v-if="isNavigating"

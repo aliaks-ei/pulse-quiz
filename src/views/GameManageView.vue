@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
+import { Check, ChevronDown, Ellipsis, Play } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 
@@ -8,19 +9,12 @@ import MediaAsset from "@/components/media/MediaAsset.vue"
 import PageShell from "@/components/layout/PageShell.vue"
 import PageHeader from "@/components/layout/PageHeader.vue"
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue"
-import Badge from "@/components/ui/Badge.vue"
+import AnswerMark from "@/components/play/AnswerMark.vue"
 import Button from "@/components/ui/Button.vue"
-import Kicker from "@/components/ui/Kicker.vue"
-import PaperCard from "@/components/ui/PaperCard.vue"
-import SurfacePanel from "@/components/ui/SurfacePanel.vue"
 import { useCopyToClipboard } from "@/composables/useCopyToClipboard"
 import { localizedText } from "@/i18n"
 import { buildInviteUrl } from "@/lib/utils"
-import {
-  deriveGameStatus,
-  formatTimestamp,
-  getCanonicalSessionRoute,
-} from "@/lib/sessionHelpers"
+import { getCanonicalSessionRoute } from "@/lib/sessionHelpers"
 import { getPhaseLabel } from "@/lib/uiCopy"
 import { gameService } from "@/services/gameService"
 import type {
@@ -35,14 +29,14 @@ const game = ref<Game | null>(null)
 const gameStatus = ref<GameStatusSummary | null>(null)
 const session = ref<StartSessionResult | null>(null)
 const isLaunching = ref(false)
-const isLoading = ref(false)
+const isLoading = ref(true)
 const isDeleting = ref(false)
 const isEndingSession = ref(false)
 const error = ref<string | null>(null)
 const { copied: inviteCopied, copy: copyToClipboard } = useCopyToClipboard(1800)
 const isDeleteOpen = ref(false)
 const isEndSessionOpen = ref(false)
-const expandedQuestionIds = ref(new Set<string>())
+const openQuestions = ref(new Set<string>())
 const { t } = useI18n()
 
 const currentSession = computed(() => {
@@ -59,9 +53,6 @@ const currentSession = computed(() => {
 
 const inviteUrl = computed(() =>
   currentSession.value ? buildInviteUrl(currentSession.value.inviteCode) : "",
-)
-const statusMeta = computed(() =>
-  gameStatus.value ? deriveGameStatus(gameStatus.value) : null,
 )
 const activeSessionRoute = computed(() => {
   if (!gameStatus.value?.activeSessionId || !gameStatus.value.activePhase)
@@ -96,6 +87,12 @@ function localizedOptionText(
   return localizedText(option.text, option.textI18n, game.value.primaryLocale)
 }
 
+function updateQuestionDisclosure(event: Event, questionId: string) {
+  const disclosure = event.target as HTMLDetailsElement
+  if (disclosure.open) openQuestions.value.add(questionId)
+  else openQuestions.value.delete(questionId)
+}
+
 function localizedRevealText(question: Game["questions"][number]) {
   if (!game.value || !question.revealText) return ""
   return localizedText(
@@ -103,17 +100,6 @@ function localizedRevealText(question: Game["questions"][number]) {
     question.revealTextI18n,
     game.value.primaryLocale,
   )
-}
-
-function isQuestionExpanded(questionId: string) {
-  return expandedQuestionIds.value.has(questionId)
-}
-
-function toggleQuestionDetails(questionId: string) {
-  const next = new Set(expandedQuestionIds.value)
-  if (next.has(questionId)) next.delete(questionId)
-  else next.add(questionId)
-  expandedQuestionIds.value = next
 }
 
 onMounted(async () => {
@@ -129,6 +115,7 @@ onMounted(async () => {
 
     game.value = loadedGame
     gameStatus.value = loadedStatus
+    if (!loadedGame) error.value = t("gameManageView.loadError")
   } catch (loadError) {
     error.value =
       loadError instanceof Error
@@ -146,6 +133,10 @@ async function launchSession() {
   error.value = null
 
   try {
+    if (activeSessionRoute.value) {
+      await router.push(activeSessionRoute.value)
+      return
+    }
     session.value = await gameService.startSession(game.value.id)
     gameStatus.value = await gameService.getGameStatus(game.value.id)
     const nextRoute =
@@ -173,17 +164,25 @@ async function copyInvite() {
 }
 
 async function endActiveSession() {
-  const sessionId = gameStatus.value?.activeSessionId
-  if (!sessionId || !game.value) return
+  const status = gameStatus.value
+  if (!status?.activeSessionId) return
 
   isEndingSession.value = true
   error.value = null
 
   try {
-    await gameService.cancelSession(sessionId)
+    await gameService.cancelSession(status.activeSessionId)
     isEndSessionOpen.value = false
     session.value = null
-    gameStatus.value = await gameService.getGameStatus(game.value.id)
+    gameStatus.value = {
+      ...status,
+      activeSessionId: null,
+      activeInviteCode: null,
+      activePhase: null,
+      activeSessionUpdatedAt: null,
+      activePlayerCount: 0,
+      activeHostConnected: false,
+    }
   } catch (endError) {
     error.value =
       endError instanceof Error
@@ -216,313 +215,270 @@ async function deleteTemplate() {
 </script>
 
 <template>
-  <PageShell stack>
-    <GameManageSkeleton v-if="isLoading && !game" />
+  <PageShell stack class="max-w-host">
+    <div class="grid gap-6 sm:gap-8">
+      <GameManageSkeleton v-if="isLoading" />
 
-    <SurfacePanel v-else-if="error" role="alert" class="text-sm text-error">
-      {{ error }}
-    </SurfacePanel>
+      <p v-if="error" role="alert" class="notice notice-error">{{ error }}</p>
 
-    <div
-      v-else-if="game"
-      class="flex flex-col gap-[var(--space-section-mobile)] md:gap-[var(--space-section-desktop)]"
-    >
-      <section
-        class="family-stage p-[var(--space-surface-tablet)] md:p-[var(--space-surface-large)]"
-      >
-        <PageHeader
-          :title="localizedGameTitle"
-          :subtitle="t('gameManageView.body')"
-        />
-        <p v-if="statusMeta" class="mt-3">
-          <Badge :tone="statusMeta.tone">{{ statusMeta.label }}</Badge>
-        </p>
+      <template v-if="game">
+        <section class="panel grid gap-5">
+          <PageHeader
+            :title="localizedGameTitle"
+            class="[overflow-wrap:anywhere]"
+          />
 
-        <div class="mt-8 grid gap-4 md:grid-cols-4">
-          <PaperCard class="px-4 py-4">
-            <Kicker>{{ t("gameManageView.questions") }}</Kicker>
-            <p class="mt-3 text-3xl font-semibold text-foreground">
-              {{ game.questions.length }}
-            </p>
-          </PaperCard>
-          <PaperCard class="px-4 py-4">
-            <Kicker>{{ t("gameManageView.updated") }}</Kicker>
-            <p class="mt-3 text-sm text-[color:var(--text-muted)]">
-              {{ formatTimestamp(game.updatedAt) }}
-            </p>
-          </PaperCard>
-          <PaperCard class="px-4 py-4">
-            <Kicker>
-              {{ t("gameManageView.defaultQuestionPoints") }}
-            </Kicker>
-            <p class="mt-3 text-3xl font-semibold text-foreground">
-              {{
-                t("gameManageView.points", {
-                  score: game.defaultQuestionPoints,
-                })
-              }}
-            </p>
-          </PaperCard>
-          <PaperCard class="px-4 py-4">
-            <Kicker>{{ t("gameManageView.room") }}</Kicker>
-            <p class="mt-3 text-sm text-[color:var(--text-muted)]">
-              {{
-                gameStatus?.activePhase
-                  ? getPhaseLabel(gameStatus.activePhase)
-                  : t("libraryView.noRoomLive")
-              }}
-            </p>
-          </PaperCard>
-        </div>
-      </section>
-
-      <section class="grid gap-6 xl:grid-cols-2">
-        <SurfacePanel strong padded="lg">
-          <p class="text-3xl font-semibold tracking-[-0.05em] text-foreground">
-            {{
-              t("gameManageView.quizReady", { count: game.questions.length })
-            }}
-          </p>
-          <p class="mt-3 text-[1.05rem] text-[color:var(--text-muted)]">
-            {{
-              t("gameManageView.lastUpdated", {
-                value: formatTimestamp(game.updatedAt),
-              })
-            }}
-          </p>
-
-          <div class="mt-6 flex flex-wrap gap-3">
-            <Button :to="`/games/${game.id}/edit`">{{
-              t("libraryView.editQuiz")
-            }}</Button>
-            <Button :to="`/games/${game.id}/walkthrough`" variant="secondary">
-              {{ t("gameManageView.walkthrough") }}
-            </Button>
-            <Button to="/games/new" variant="secondary">
-              {{ t("common.newQuiz") }}
-            </Button>
-            <Button variant="danger" @click="isDeleteOpen = true">
-              {{ t("common.deleteQuiz") }}
-            </Button>
+          <div v-if="currentSession" class="notice notice-ok flex-wrap">
+            <span class="font-bold">{{
+              t("gameManageView.liveRoomActive")
+            }}</span>
+            <span>{{
+              t("gameManageView.roomCode", { code: currentSession.inviteCode })
+            }}</span>
+            <span v-if="gameStatus?.activePhase">{{
+              getPhaseLabel(gameStatus.activePhase)
+            }}</span>
           </div>
-        </SurfacePanel>
-
-        <SurfacePanel padded="lg">
-          <p class="text-3xl font-semibold tracking-[-0.05em] text-foreground">
-            {{
-              gameStatus?.activeSessionId
-                ? t("gameManageView.liveRoomActive")
-                : t("gameManageView.liveRoomInactive")
-            }}
-          </p>
-          <p class="mt-3 text-[1.05rem] text-[color:var(--text-muted)]">
+          <p
+            v-else-if="game.questions.length"
+            class="max-w-[55ch] text-[color:var(--text-muted)]"
+          >
             {{ t("gameManageView.liveRoomBody") }}
           </p>
+          <p v-else class="text-[color:var(--text-muted)]">
+            {{ t("gameManageView.noQuestions") }}
+          </p>
 
-          <div
-            v-if="gameStatus?.activeSessionId"
-            class="mt-5 rounded-[1.2rem] border border-primary/14 bg-primary/8 p-4 text-sm text-[color:var(--text-muted)]"
-          >
-            <p class="font-semibold text-foreground">
-              {{
-                t("gameManageView.roomCode", {
-                  code: gameStatus.activeInviteCode,
-                })
-              }}
-            </p>
-            <p class="mt-1">
-              {{
-                t("gameManageView.roomStatusLine", {
-                  phase: gameStatus.activePhase
-                    ? getPhaseLabel(gameStatus.activePhase)
-                    : t("gameManageView.roomLive"),
-                  detail: statusMeta?.detail,
-                  updatedAt: formatTimestamp(gameStatus.activeSessionUpdatedAt),
-                })
-              }}
-            </p>
-          </div>
-
-          <div class="mt-6 flex flex-wrap gap-3">
-            <Button :disabled="isLaunching" @click="launchSession">
+          <div class="flex flex-col items-start gap-3 sm:flex-row">
+            <Button
+              v-if="game.questions.length || currentSession"
+              :loading="isLaunching"
+              class="max-sm:w-full"
+              @click="launchSession"
+            >
+              <Play
+                v-if="!currentSession && !isLaunching"
+                class="size-5 shrink-0"
+                aria-hidden="true"
+              />
               {{
                 isLaunching
                   ? t("common.opening")
-                  : gameStatus?.activeSessionId
-                    ? t("common.reopenRoom")
+                  : currentSession
+                    ? t("common.openRoom")
                     : t("common.startRoom")
               }}
             </Button>
-            <Button
-              v-if="activeSessionRoute"
-              :to="activeSessionRoute"
-              variant="secondary"
-            >
-              {{ t("common.openRoom") }}
-            </Button>
-            <Button
-              v-if="gameStatus?.activeSessionId"
-              variant="danger"
-              @click="isEndSessionOpen = true"
-            >
-              {{ t("common.endRoom") }}
-            </Button>
-          </div>
-        </SurfacePanel>
 
-        <SurfacePanel v-if="currentSession" padded="lg" class="xl:col-span-2">
-          <Kicker>{{ t("gameManageView.roomLink") }}</Kicker>
-          <p
-            class="mt-3 rounded-[1.1rem] border border-warm-border-soft bg-white/84 p-4 text-sm text-[color:var(--text-muted)]"
-          >
-            {{ inviteUrl }}
-          </p>
-          <div class="mt-5 flex flex-wrap gap-3">
-            <Button aria-live="polite" @click="copyInvite">{{
-              inviteCopied ? t("common.linkCopied") : t("common.copyLink")
-            }}</Button>
-            <Button
-              :to="`/join/${currentSession.inviteCode}`"
-              variant="secondary"
-            >
-              {{ t("common.openJoinPage") }}
-            </Button>
-          </div>
-          <p
-            v-if="currentSession.reusedExisting"
-            class="mt-4 text-base font-bold text-[color:var(--text-muted)]"
-          >
-            {{ t("gameManageView.usingCurrentRoom") }}
-          </p>
-        </SurfacePanel>
-      </section>
-
-      <SurfacePanel padded="none" class="overflow-hidden">
-        <article
-          v-for="(question, index) in game.questions"
-          :key="question.id"
-          class="px-5 py-6 md:px-6"
-          :class="index !== game.questions.length - 1 ? 'surface-line' : ''"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <Kicker>
-                {{
-                  t("gameManageView.questionLabel", {
-                    number: question.position + 1,
-                  })
-                }}
-              </Kicker>
-              <p
-                class="mt-3 max-w-5xl text-xl font-semibold leading-8 text-foreground"
+            <details class="relative">
+              <summary
+                class="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-[0.75rem] border-2 border-field bg-white px-4 font-bold text-foreground hover:bg-secondary [&::-webkit-details-marker]:hidden"
               >
-                {{ localizedQuestionPrompt(question) }}
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <span class="soft-pill">{{
-                t("gameManageView.seconds", { count: question.durationSeconds })
-              }}</span>
-              <span class="soft-pill">{{
-                t("gameManageView.points", { score: question.points })
-              }}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                :aria-expanded="isQuestionExpanded(question.id)"
-                @click="toggleQuestionDetails(question.id)"
+                <Ellipsis class="size-5 shrink-0" aria-hidden="true" />
+                {{ t("common.more") }}
+              </summary>
+              <div
+                class="absolute left-0 z-10 mt-2 grid w-64 max-w-[calc(100vw-5rem)] gap-1 rounded-xl border-2 border-warm-border bg-white p-2 shadow-lg"
               >
-                {{
-                  isQuestionExpanded(question.id)
-                    ? t("gameManageView.hideDetails")
-                    : t("gameManageView.showDetails")
-                }}
-              </Button>
-            </div>
-          </div>
-
-          <template v-if="isQuestionExpanded(question.id)">
-            <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <PaperCard
-                v-for="option in question.options"
-                :key="option.id"
-                class="px-4 py-4 text-sm"
-                :class="
-                  question.correctOptionId === option.id
-                    ? 'border-primary/24 bg-[linear-gradient(180deg,rgba(207,123,82,0.08),rgba(255,255,255,0.92))]'
-                    : 'text-[color:var(--warm-ink-soft)]'
-                "
-              >
-                <div class="flex items-center justify-between gap-3">
-                  <span class="font-medium text-foreground">{{
-                    localizedOptionText(option)
-                  }}</span>
-                  <span
-                    class="rounded-full border px-3 py-1 text-base font-bold"
-                    :class="
-                      question.correctOptionId === option.id
-                        ? 'border-primary/20 bg-primary/10 text-primary'
-                        : 'border-warm-border-soft bg-white/70 text-[color:var(--warm-ink-soft)]'
-                    "
+                <RouterLink
+                  v-if="game.questions.length"
+                  :to="`/games/${game.id}/walkthrough`"
+                  class="flex min-h-12 items-center rounded-lg px-3 font-bold hover:bg-secondary"
+                >
+                  {{ t("gameManageView.walkthrough") }}
+                </RouterLink>
+                <template v-if="currentSession">
+                  <button
+                    type="button"
+                    class="flex min-h-12 items-center rounded-lg px-3 text-left font-bold hover:bg-secondary"
+                    aria-live="polite"
+                    @click="copyInvite"
                   >
                     {{
-                      question.correctOptionId === option.id
-                        ? t("gameManageView.correct")
-                        : t("gameManageView.option")
+                      inviteCopied
+                        ? t("common.linkCopied")
+                        : t("common.copyLink")
                     }}
-                  </span>
-                </div>
-              </PaperCard>
-            </div>
+                  </button>
+                  <RouterLink
+                    :to="`/join/${currentSession.inviteCode}`"
+                    class="flex min-h-12 items-center rounded-lg px-3 font-bold hover:bg-secondary"
+                  >
+                    {{ t("common.openJoinPage") }}
+                  </RouterLink>
+                  <button
+                    v-if="gameStatus?.activeSessionId"
+                    type="button"
+                    class="flex min-h-12 items-center rounded-lg px-3 text-left font-bold text-destructive hover:bg-danger-surface"
+                    @click="isEndSessionOpen = true"
+                  >
+                    {{ t("common.endRoom") }}
+                  </button>
+                </template>
+                <button
+                  type="button"
+                  class="flex min-h-12 items-center rounded-lg px-3 text-left font-bold text-destructive hover:bg-danger-surface"
+                  @click="isDeleteOpen = true"
+                >
+                  {{ t("common.deleteQuiz") }}
+                </button>
+              </div>
+            </details>
+          </div>
+        </section>
 
-            <div
-              v-if="
-                question.media ||
-                question.revealMedia ||
-                localizedRevealText(question)
-              "
-              class="mt-6 grid gap-4 lg:grid-cols-2 xl:grid-cols-3"
-            >
-              <SurfacePanel v-if="question.media">
-                <Kicker>
-                  {{ t("gameManageView.questionMedia") }}
-                </Kicker>
-                <div class="mt-4">
-                  <MediaAsset
-                    :media="question.media"
-                    :alt="t('gameManageView.questionMediaAlt')"
-                    fit="contain"
-                  />
-                </div>
-              </SurfacePanel>
-
-              <SurfacePanel v-if="question.revealMedia">
-                <Kicker>
-                  {{ t("gameManageView.revealMedia") }}
-                </Kicker>
-                <div class="mt-4">
-                  <MediaAsset
-                    :media="question.revealMedia"
-                    :alt="t('gameManageView.revealMediaAlt')"
-                    fit="contain"
-                  />
-                </div>
-              </SurfacePanel>
-
-              <SurfacePanel
-                v-if="localizedRevealText(question)"
-                strong
-                class="text-[1.1rem] font-medium text-foreground"
+        <section aria-labelledby="quiz-questions" class="grid gap-4">
+          <div
+            class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2"
+          >
+            <div>
+              <h2
+                id="quiz-questions"
+                class="text-2xl font-extrabold text-foreground"
               >
-                <Kicker class="text-primary">
-                  {{ t("gameManageView.answerNote") }}
-                </Kicker>
-                <p class="mt-3">{{ localizedRevealText(question) }}</p>
-              </SurfacePanel>
+                {{ t("gameManageView.questions") }}
+              </h2>
+              <p
+                v-if="game.questions.length"
+                class="text-[color:var(--text-muted)]"
+              >
+                {{ t("gameManageView.questionsHint") }}
+              </p>
             </div>
-          </template>
-        </article>
-      </SurfacePanel>
+            <Button :to="`/games/${game.id}/edit`" variant="secondary">
+              {{ t("libraryView.editQuiz") }}
+            </Button>
+          </div>
+
+          <ol
+            v-if="game.questions.length"
+            class="overflow-hidden rounded-xl border-2 border-warm-border bg-white"
+          >
+            <li v-for="(question, index) in game.questions" :key="question.id">
+              <details
+                class="group"
+                :class="index > 0 ? 'border-t border-warm-border' : ''"
+                @toggle="updateQuestionDisclosure($event, question.id)"
+              >
+                <summary
+                  class="grid min-h-16 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 text-foreground hover:bg-secondary/55 focus-visible:-outline-offset-4 group-open:bg-secondary/55 sm:gap-4 sm:px-6 [&::-webkit-details-marker]:hidden"
+                >
+                  <span
+                    class="min-w-7 text-center text-lg leading-snug font-bold tabular-nums text-primary"
+                    aria-hidden="true"
+                    >{{ index + 1 }}</span
+                  >
+                  <span
+                    class="text-lg leading-snug font-bold [overflow-wrap:anywhere]"
+                  >
+                    <span class="sr-only"
+                      >{{
+                        t("gameManageView.questionLabel", {
+                          number: index + 1,
+                        })
+                      }}.
+                    </span>
+                    {{ localizedQuestionPrompt(question) }}
+                  </span>
+                  <ChevronDown
+                    class="size-6 text-primary group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+
+                <div
+                  v-if="openQuestions.has(question.id)"
+                  class="grid min-w-0 gap-4 px-4 pt-4 pb-6 sm:px-6"
+                >
+                  <p
+                    class="flex flex-wrap gap-x-5 gap-y-1 text-base text-[color:var(--text-muted)]"
+                  >
+                    <span>{{
+                      t("gameManageView.seconds", question.durationSeconds)
+                    }}</span>
+                    <span>{{
+                      t(
+                        "gameManageView.points",
+                        { score: question.points },
+                        question.points,
+                      )
+                    }}</span>
+                  </p>
+                  <ul class="grid gap-2">
+                    <li
+                      v-for="(option, optionIndex) in question.options"
+                      :key="option.id"
+                      class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg border px-3 py-3 text-lg leading-snug text-foreground sm:px-4"
+                      :class="
+                        question.correctOptionId === option.id
+                          ? 'border-success bg-success-surface'
+                          : 'border-warm-border'
+                      "
+                    >
+                      <AnswerMark
+                        :index="optionIndex"
+                        class="mt-0.5 text-base"
+                      />
+                      <span
+                        class="whitespace-pre-line [overflow-wrap:anywhere]"
+                        >{{ localizedOptionText(option) }}</span
+                      >
+                      <span
+                        v-if="question.correctOptionId === option.id"
+                        class="col-start-2 flex items-center gap-1.5 text-base font-bold text-success-text"
+                      >
+                        <Check class="size-5 shrink-0" aria-hidden="true" />
+                        {{ t("gameManageView.correct") }}
+                      </span>
+                    </li>
+                  </ul>
+
+                  <div
+                    v-if="question.media || question.revealMedia"
+                    class="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 sm:grid-cols-2"
+                  >
+                    <figure v-if="question.media" class="min-w-0">
+                      <figcaption class="mb-2 font-bold text-foreground">
+                        {{ t("gameManageView.questionMedia") }}
+                      </figcaption>
+                      <MediaAsset
+                        :media="question.media"
+                        :alt="t('gameManageView.questionMediaAlt')"
+                        fit="contain"
+                        presentation="preview"
+                      />
+                    </figure>
+                    <figure v-if="question.revealMedia" class="min-w-0">
+                      <figcaption class="mb-2 font-bold text-foreground">
+                        {{ t("gameManageView.revealMedia") }}
+                      </figcaption>
+                      <MediaAsset
+                        :media="question.revealMedia"
+                        :alt="t('gameManageView.revealMediaAlt')"
+                        fit="contain"
+                        presentation="preview"
+                      />
+                    </figure>
+                  </div>
+                  <div
+                    v-if="localizedRevealText(question)"
+                    class="rounded-lg bg-secondary/55 p-4 text-foreground"
+                  >
+                    <p class="font-bold">
+                      {{ t("gameManageView.answerNote") }}
+                    </p>
+                    <p
+                      class="mt-1 whitespace-pre-line [overflow-wrap:anywhere]"
+                    >
+                      {{ localizedRevealText(question) }}
+                    </p>
+                  </div>
+                </div>
+              </details>
+            </li>
+          </ol>
+        </section>
+      </template>
     </div>
 
     <ConfirmDialog

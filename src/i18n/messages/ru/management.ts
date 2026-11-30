@@ -65,6 +65,8 @@ export const ruManagementMessages = {
     badge: "Квиз",
     body: "Начните игру, измените вопросы или попробуйте квиз самостоятельно.",
     questions: "Вопросы",
+    questionsHint: "Выберите вопрос, чтобы увидеть ответы.",
+    noQuestions: "Добавьте вопрос, прежде чем начать игру.",
     updated: "Изменён",
     defaultQuestionPoints: "Очки за правильный ответ",
     room: "Игра",

@@ -13,7 +13,7 @@ const props = withDefaults(
     fit?: "cover" | "contain"
     controls?: boolean
     autoplay?: boolean
-    presentation?: "default" | "editor"
+    presentation?: "default" | "editor" | "preview"
     framed?: boolean
   }>(),
   {
@@ -28,6 +28,7 @@ const props = withDefaults(
 )
 
 const resolvedAlt = computed(() => props.alt ?? t("media.assetAlt"))
+const isPreview = computed(() => props.presentation === "preview")
 const isEditorPresentation = computed(() => props.presentation === "editor")
 const mediaAspectRatio = computed(() => {
   const { width, height } = props.media ?? {}
@@ -81,16 +82,20 @@ watch(
 <template>
   <div
     v-if="props.media?.publicUrl"
-    class="relative h-full overflow-hidden rounded-[1.5rem]"
+    class="relative overflow-hidden rounded-[1.5rem]"
     :class="[
       props.framed
         ? 'border border-warm-border-soft bg-white/80 shadow-[0_14px_28px_rgba(58,38,28,0.1)]'
         : 'bg-transparent',
+      isPreview ? 'min-w-0 w-full' : 'h-full',
+      isPreview && props.media.kind !== 'audio'
+        ? 'aspect-[4/3] max-h-72'
+        : null,
       isEditorPresentation && props.media.kind !== 'audio'
         ? 'aspect-[4/3] min-h-[16rem] md:min-h-[18rem]'
         : null,
     ]"
-    :style="{ aspectRatio: mediaAspectRatio }"
+    :style="{ aspectRatio: isPreview ? undefined : mediaAspectRatio }"
   >
     <img
       v-if="props.media.kind === 'image'"
@@ -99,14 +104,18 @@ watch(
       loading="lazy"
       class="h-full w-full"
       :class="[
-        isEditorPresentation ? 'min-h-[16rem] md:min-h-[18rem]' : 'min-h-56',
+        !isPreview &&
+          (isEditorPresentation
+            ? 'min-h-[16rem] md:min-h-[18rem]'
+            : 'min-h-56'),
         props.fit === 'cover' ? 'object-cover' : 'object-contain',
       ]"
     />
     <audio
       v-else-if="props.media.kind === 'audio'"
       :src="props.media.publicUrl"
-      class="w-full bg-white/70 p-5"
+      class="w-full bg-white/70"
+      :class="isPreview ? 'block p-2' : 'p-5'"
       :controls="props.controls"
     />
     <video
@@ -115,7 +124,10 @@ watch(
       :src="props.media.publicUrl"
       class="h-full w-full bg-white/70"
       :class="[
-        isEditorPresentation ? 'min-h-[16rem] md:min-h-[18rem]' : 'min-h-56',
+        !isPreview &&
+          (isEditorPresentation
+            ? 'min-h-[16rem] md:min-h-[18rem]'
+            : 'min-h-56'),
         props.fit === 'cover' ? 'object-cover' : 'object-contain',
       ]"
       :controls="props.controls"

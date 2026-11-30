@@ -208,150 +208,38 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     syncStructure(nextSections, nextQuestions)
   }
 
-  function addSection() {
-    const nextSection = createEmptySection(sections.value.length)
+  function addQuestion() {
+    const lastSection = sections.value.at(-1) ?? createEmptySection(0)
     const nextQuestion = createEmptyQuestion(
       questions.value.length,
-      nextSection.id,
+      lastSection.id,
       defaultQuestionPoints.value,
     )
-
-    syncStructure(
-      [
-        ...sections.value,
-        {
-          ...nextSection,
-          questionIds: [nextQuestion.id],
-        },
-      ],
-      [...questions.value, nextQuestion],
-    )
-  }
-
-  function moveSection(sectionId: string, direction: -1 | 1) {
-    const sectionIndex = sections.value.findIndex(
-      (section) => section.id === sectionId,
-    )
-    const targetIndex = sectionIndex + direction
-
-    if (
-      sectionIndex === -1 ||
-      targetIndex < 0 ||
-      targetIndex >= sections.value.length
-    ) {
-      return
-    }
-
-    const nextSections = sections.value.slice()
-    const [section] = nextSections.splice(sectionIndex, 1)
-    nextSections.splice(targetIndex, 0, section)
-    syncStructure(nextSections, questions.value)
-  }
-
-  function addQuestion(sectionId: string) {
-    const nextQuestion = createEmptyQuestion(
-      questions.value.length,
-      sectionId,
-      defaultQuestionPoints.value,
-    )
-    const nextSections = sections.value.map((section) =>
-      section.id === sectionId
-        ? {
-            ...section,
-            questionIds: [...section.questionIds, nextQuestion.id],
-          }
-        : section,
-    )
-
+    const nextSections = [
+      ...sections.value.slice(0, -1),
+      {
+        ...lastSection,
+        questionIds: [...lastSection.questionIds, nextQuestion.id],
+      },
+    ]
     syncStructure(nextSections, [...questions.value, nextQuestion])
+    return nextQuestion.id
   }
 
-  function moveQuestion(
-    questionId: string,
-    targetSectionId: string,
-    targetIndex: number,
-  ) {
-    const sourceSection = sections.value.find((section) =>
-      section.questionIds.includes(questionId),
+  function moveQuestion(questionId: string, direction: -1 | 1) {
+    const index = questions.value.findIndex(
+      (question) => question.id === questionId,
     )
-    const targetSection = sections.value.find(
-      (section) => section.id === targetSectionId,
-    )
+    const neighbor = questions.value[index + direction]
+    if (index < 0 || !neighbor) return
 
-    if (!sourceSection || !targetSection) return
-
-    const sourceIndex = sourceSection.questionIds.indexOf(questionId)
-    const normalizedTargetIndex =
-      sourceSection.id === targetSectionId && sourceIndex < targetIndex
-        ? targetIndex - 1
-        : targetIndex
-
-    const nextSections = sections.value.map((section) => {
-      if (section.id === sourceSection.id) {
-        return {
-          ...section,
-          questionIds: section.questionIds.filter((id) => id !== questionId),
-        }
-      }
-
-      return {
-        ...section,
-        questionIds: [...section.questionIds],
-      }
-    })
-
-    const targetSectionIndex = nextSections.findIndex(
-      (section) => section.id === targetSectionId,
-    )
-    const targetQuestionIds =
-      nextSections[targetSectionIndex].questionIds.slice()
-
-    targetQuestionIds.splice(
-      Math.max(0, Math.min(normalizedTargetIndex, targetQuestionIds.length)),
-      0,
-      questionId,
-    )
-
-    nextSections[targetSectionIndex] = {
-      ...nextSections[targetSectionIndex],
-      questionIds: targetQuestionIds,
-    }
-
-    syncStructure(nextSections, questions.value)
-  }
-
-  function removeSection(sectionId: string) {
-    if (sections.value.length === 1) return
-
-    const sectionIndex = sections.value.findIndex(
-      (section) => section.id === sectionId,
-    )
-    if (sectionIndex === -1) return
-
-    const section = sections.value[sectionIndex]
-    const targetSectionId =
-      sections.value[sectionIndex - 1]?.id ??
-      sections.value[sectionIndex + 1]?.id
-
-    const nextSections = sections.value
-      .filter((candidate) => candidate.id !== sectionId)
-      .map((candidate) => {
-        if (candidate.id !== targetSectionId) {
-          return {
-            ...candidate,
-            questionIds: [...candidate.questionIds],
-          }
-        }
-
-        return {
-          ...candidate,
-          questionIds:
-            sectionIndex > 0
-              ? [...candidate.questionIds, ...section.questionIds]
-              : [...section.questionIds, ...candidate.questionIds],
-        }
-      })
-
+    // Keep the break at the same position in older quizzes with rounds.
+    const nextSections = sections.value.map((section) => ({
+      ...section,
+      questionIds: section.questionIds.map((id) =>
+        id === questionId ? neighbor.id : id === neighbor.id ? questionId : id,
+      ),
+    }))
     syncStructure(nextSections, questions.value)
   }
 
@@ -379,10 +267,12 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       return
     }
 
-    const nextSections = sections.value.map((section) => ({
-      ...section,
-      questionIds: section.questionIds.filter((id) => id !== questionId),
-    }))
+    const nextSections = sections.value
+      .map((section) => ({
+        ...section,
+        questionIds: section.questionIds.filter((id) => id !== questionId),
+      }))
+      .filter((section) => section.questionIds.length > 0)
 
     syncStructure(nextSections, remainingQuestions)
   }
@@ -395,32 +285,12 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     }))
   }
 
-  function setDefaultSectionIntermissionSeconds(seconds: number) {
-    defaultSectionIntermissionSeconds.value = seconds
-  }
-
   function setDefaultAnswerRevealSeconds(seconds: number) {
     defaultAnswerRevealSeconds.value = seconds
   }
 
   function setManualQuestionAdvance(isManual: boolean) {
     manualQuestionAdvance.value = isManual
-  }
-
-  function setSectionIntermission(
-    sectionId: string,
-    mode: GameSection["intermissionMode"],
-    seconds: number | null,
-  ) {
-    sections.value = sections.value.map((section) =>
-      section.id === sectionId
-        ? {
-            ...section,
-            intermissionMode: mode,
-            intermissionSeconds: mode === "timer" ? seconds : null,
-          }
-        : section,
-    )
   }
 
   const hasAnyTranslation = computed(() => {
@@ -769,17 +639,12 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     hasAnyTranslation,
     validationErrors,
     reset,
-    addSection,
-    moveSection,
     addQuestion,
     moveQuestion,
-    removeSection,
     removeQuestion,
     setDefaultQuestionPoints,
-    setDefaultSectionIntermissionSeconds,
     setDefaultAnswerRevealSeconds,
     setManualQuestionAdvance,
-    setSectionIntermission,
     applyTranslations,
     setPrimaryLocale,
     clearTranslation,

@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue"
-import { ArrowRight, Ellipsis, Pencil, Play, Plus } from "lucide-vue-next"
+import {
+  ArrowRight,
+  ChevronRight,
+  Ellipsis,
+  Pencil,
+  Play,
+  Plus,
+} from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import { useRouter } from "vue-router"
 
@@ -9,7 +16,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog.vue"
 import PageShell from "@/components/layout/PageShell.vue"
 import PageHeader from "@/components/layout/PageHeader.vue"
 import Button from "@/components/ui/Button.vue"
-import { formatTimestamp, getCanonicalSessionRoute } from "@/lib/sessionHelpers"
+import { getCanonicalSessionRoute } from "@/lib/sessionHelpers"
 import { gameService } from "@/services/gameService"
 import { useAuthStore } from "@/stores/auth"
 import type { GameStatusSummary } from "@/types/domain"
@@ -111,8 +118,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageShell>
-    <div class="mx-auto max-w-[58rem]">
+  <PageShell class="max-w-host">
+    <div>
       <PageHeader
         :title="t('libraryView.title')"
         :subtitle="
@@ -176,7 +183,7 @@ onMounted(() => {
         <li
           v-for="game in games"
           :key="game.gameId"
-          class="panel grid gap-4 md:grid-cols-[1fr_auto] md:items-center"
+          class="panel relative grid gap-4 transition-colors hover:border-primary focus-within:border-primary md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
         >
           <p
             v-if="game.activeSessionId"
@@ -195,19 +202,25 @@ onMounted(() => {
 
           <div class="min-w-0">
             <h2 class="text-[1.3rem] font-extrabold text-foreground">
-              {{ game.title }}
+              <RouterLink
+                :to="`/games/${game.gameId}`"
+                class="inline-flex items-center gap-2 [overflow-wrap:anywhere] hover:text-primary after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-3 focus-visible:after:outline-offset-3 focus-visible:after:outline-ring"
+              >
+                <span class="min-w-0">{{ game.title }}</span>
+                <ChevronRight
+                  class="size-5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              </RouterLink>
             </h2>
             <p class="text-[color:var(--text-muted)]">
               {{ t("libraryView.questionsCount", game.questionCount) }}
-              {{
-                t("libraryView.updatedAt", {
-                  value: formatTimestamp(game.updatedAt),
-                })
-              }}
             </p>
           </div>
 
-          <div class="flex flex-wrap gap-2.5">
+          <div
+            class="flex flex-wrap gap-2.5 [&_a]:relative [&_button]:relative [&_summary]:relative"
+          >
             <template v-if="game.activeSessionId && game.activePhase">
               <Button
                 :to="
@@ -245,7 +258,7 @@ onMounted(() => {
               </Button>
             </template>
 
-            <details class="group relative">
+            <details class="group md:relative">
               <summary
                 class="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-[0.75rem] border-2 border-field bg-white px-5 font-bold text-foreground hover:bg-secondary [&::-webkit-details-marker]:hidden"
               >
@@ -253,14 +266,8 @@ onMounted(() => {
                 {{ t("common.more") }}
               </summary>
               <div
-                class="absolute right-0 z-20 mt-2 grid min-w-64 gap-1 rounded-[0.85rem] border-2 border-warm-border bg-white p-2 shadow-[0_14px_36px_rgba(36,24,18,0.16)]"
+                class="absolute right-4 z-20 mt-2 grid w-56 max-w-[calc(100%-2rem)] md:right-0 md:max-w-none gap-1 rounded-[0.85rem] border-2 border-warm-border bg-white p-2 shadow-[0_14px_36px_rgba(36,24,18,0.16)]"
               >
-                <RouterLink
-                  :to="`/games/${game.gameId}`"
-                  class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
-                >
-                  {{ t("libraryView.quizDetails") }}
-                </RouterLink>
                 <RouterLink
                   :to="`/games/${game.gameId}/walkthrough`"
                   class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
