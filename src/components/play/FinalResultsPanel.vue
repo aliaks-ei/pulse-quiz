@@ -5,8 +5,6 @@ import { useI18n } from "vue-i18n"
 
 import AvatarPortrait from "@/components/avatars/AvatarPortrait.vue"
 import PageShell from "@/components/layout/PageShell.vue"
-import Badge from "@/components/ui/Badge.vue"
-import Kicker from "@/components/ui/Kicker.vue"
 import { useLeaderboardBar } from "@/composables/useLeaderboardBar"
 import { useMotionPreferences } from "@/composables/useMotionPreferences"
 import type { SessionLeaderboardEntry } from "@/types/domain"
@@ -44,34 +42,33 @@ const highlightedWinner = computed(() =>
 )
 
 function rankBadgeClass(rank: number) {
-  if (rank === 1) return "bg-[rgba(207,123,82,0.14)] text-primary"
-  if (rank === 2) return "bg-[rgba(140,153,132,0.2)] text-[#5c6958]"
-  if (rank === 3) return "bg-[rgba(198,151,121,0.18)] text-[#846855]"
-  return "bg-[rgba(121,94,77,0.08)] text-[color:var(--warm-ink-soft)]"
+  if (rank === 1) return "bg-secondary text-primary"
+  return "bg-muted text-[color:var(--text-muted)]"
 }
 </script>
 
 <template>
   <PageShell stack>
-    <section
-      class="family-stage p-[var(--space-surface-tablet)] md:p-[var(--space-surface-large)]"
-    >
-      <div
-        class="mx-auto max-w-[42rem] rounded-[1.8rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,250,246,0.94),rgba(252,244,236,0.9))] p-5 text-center shadow-[0_18px_44px_rgba(35,22,17,0.2)] md:p-6"
-      >
-        <Badge tone="success">{{ t("resultsView.finished") }}</Badge>
-        <Kicker class="mt-6">{{ t("resultsView.kicker") }}</Kicker>
-        <h1 class="app-title mt-3 font-display font-semibold text-foreground">
+    <section class="py-8">
+      <div class="mx-auto max-w-[42rem] text-center">
+        <h1 class="app-title font-extrabold text-foreground">
           {{ title || t("resultsView.title") }}
         </h1>
+        <p class="mt-2 text-[1.15rem]">
+          {{
+            leaderboardEntries.length
+              ? t("resultsView.finished")
+              : t("resultsView.noPlayers")
+          }}
+        </p>
 
         <motion.div
           v-if="highlightedWinner"
-          class="relative mt-6 overflow-hidden rounded-[1.4rem] border px-5 py-5"
+          class="relative mt-6 overflow-hidden rounded-[1rem] border-2 bg-white px-5 py-5"
           :class="
             isWinningPlayer
-              ? 'border-[rgba(207,123,82,0.42)] bg-[linear-gradient(145deg,rgba(255,244,230,0.99),rgba(255,252,247,0.96))] shadow-[0_20px_48px_rgba(207,123,82,0.2)]'
-              : 'border-warm-border bg-white/84'
+              ? 'border-primary bg-[#fcf2eb]'
+              : 'border-warm-border'
           "
           :initial="isWinningPlayer ? { opacity: 0, scale: 0.97 } : undefined"
           :animate="isWinningPlayer ? { opacity: 1, scale: 1 } : undefined"
@@ -113,9 +110,7 @@ function rankBadgeClass(rank: number) {
               />
             </motion.div>
             <div class="text-left">
-              <p
-                class="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[color:var(--text-muted)]"
-              >
+              <p class="text-[1.1rem] font-bold text-[color:var(--text-muted)]">
                 {{
                   isWinningPlayer
                     ? t("resultsView.youWon")
@@ -124,13 +119,19 @@ function rankBadgeClass(rank: number) {
                       : t("resultsView.winner")
                 }}
               </p>
-              <p class="mt-2 text-2xl font-semibold text-foreground">
+              <p class="mt-1 text-[1.6rem] font-extrabold text-foreground">
                 {{ highlightedWinner.displayName }}
               </p>
             </div>
           </div>
-          <p class="metric-value mt-5 font-display font-semibold text-primary">
-            {{ highlightedWinner.score }}
+          <p class="metric-value mt-5 font-extrabold text-primary">
+            {{
+              t(
+                "resultsView.points",
+                { score: highlightedWinner.score },
+                highlightedWinner.score,
+              )
+            }}
           </p>
         </motion.div>
 
@@ -144,10 +145,10 @@ function rankBadgeClass(rank: number) {
           >
             <div class="flex min-w-0 items-center gap-4">
               <span
-                class="inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em]"
+                class="inline-flex min-w-9 justify-center rounded-[0.5rem] px-2 py-1 font-extrabold"
                 :class="rankBadgeClass(entry.rank)"
               >
-                #{{ entry.rank }}
+                {{ entry.rank }}
               </span>
               <AvatarPortrait
                 :avatar-key="entry.avatarKey"
@@ -155,13 +156,11 @@ function rankBadgeClass(rank: number) {
                 :alt="entry.displayName"
                 size="md"
               />
-              <p
-                class="truncate text-lg font-semibold text-foreground md:text-xl"
-              >
+              <p class="truncate text-[1.2rem] font-extrabold text-foreground">
                 {{ entry.displayName }}
               </p>
             </div>
-            <p class="text-2xl font-semibold text-foreground md:text-3xl">
+            <p class="text-[1.6rem] font-extrabold text-foreground">
               {{ entry.score }}
             </p>
           </div>

@@ -51,13 +51,13 @@ watch(
 
 const wrapClass = computed(() =>
   cn(
-    "relative overflow-hidden rounded-[1.65rem] border border-white/55 bg-white/70 shadow-[0_18px_40px_rgba(58,38,28,0.12)] backdrop-blur-sm transition",
-    props.size === "sm" && "size-12 rounded-[1rem]",
+    "relative shrink-0 overflow-hidden rounded-full border-2 border-warm-border bg-muted",
+    props.size === "sm" && "size-12",
     props.size === "md" && "size-16",
     props.size === "lg" && "size-20",
-    props.size === "xl" && "size-24 rounded-[1.8rem]",
+    props.size === "xl" && "size-24",
     props.selected &&
-      "border-[rgba(207,123,82,0.42)] bg-white/88 shadow-[0_24px_56px_rgba(120,79,52,0.18)]",
+      "border-primary outline-3 outline-offset-1 outline-primary",
   ),
 )
 </script>

@@ -33,15 +33,25 @@ describe("AnswerOption", () => {
   it("reflects the selected state in its classes", () => {
     const wrapper = mountWithApp(AnswerOption, { props: { state: "selected" } })
     expect(wrapper.get("button").classes().join(" ")).toContain(
-      "ring-primary/32",
+      "outline-foreground",
     )
+  })
+
+  it("shows the answer letter when given an index", () => {
+    const wrapper = mountWithApp(AnswerOption, { props: { index: 1 } })
+    expect(wrapper.get("button").text()).toContain("B")
+    expect(wrapper.get("button").classes()).toContain("bg-answer-b")
   })
 
   it("reflects success and danger states", () => {
     const success = mountWithApp(AnswerOption, { props: { state: "success" } })
-    expect(success.get("button").classes().join(" ")).toContain("#455643")
+    expect(success.get("button").classes().join(" ")).toContain(
+      "bg-success-surface",
+    )
 
     const danger = mountWithApp(AnswerOption, { props: { state: "danger" } })
-    expect(danger.get("button").classes().join(" ")).toContain("#7d4242")
+    expect(danger.get("button").classes().join(" ")).toContain(
+      "bg-danger-surface",
+    )
   })
 })

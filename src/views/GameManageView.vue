@@ -6,6 +6,7 @@ import { useRoute, useRouter } from "vue-router"
 import GameManageSkeleton from "@/components/gameManage/GameManageSkeleton.vue"
 import MediaAsset from "@/components/media/MediaAsset.vue"
 import PageShell from "@/components/layout/PageShell.vue"
+import PageHeader from "@/components/layout/PageHeader.vue"
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue"
 import Badge from "@/components/ui/Badge.vue"
 import Button from "@/components/ui/Button.vue"
@@ -215,7 +216,7 @@ async function deleteTemplate() {
 </script>
 
 <template>
-  <PageShell padded stack>
+  <PageShell stack>
     <GameManageSkeleton v-if="isLoading && !game" />
 
     <SurfacePanel v-else-if="error" role="alert" class="text-sm text-error">
@@ -229,20 +230,12 @@ async function deleteTemplate() {
       <section
         class="family-stage p-[var(--space-surface-tablet)] md:p-[var(--space-surface-large)]"
       >
-        <div class="flex flex-wrap items-center gap-3">
-          <Badge tone="accent">{{ t("gameManageView.badge") }}</Badge>
-          <Badge v-if="statusMeta" :tone="statusMeta.tone">
-            {{ statusMeta.label }}
-          </Badge>
-        </div>
-
-        <h1
-          class="app-title mt-6 max-w-4xl font-display font-semibold text-white"
-        >
-          {{ localizedGameTitle }}
-        </h1>
-        <p class="mt-4 max-w-3xl text-base leading-7 text-inverse-body">
-          {{ t("gameManageView.body") }}
+        <PageHeader
+          :title="localizedGameTitle"
+          :subtitle="t('gameManageView.body')"
+        />
+        <p v-if="statusMeta" class="mt-3">
+          <Badge :tone="statusMeta.tone">{{ statusMeta.label }}</Badge>
         </p>
 
         <div class="mt-8 grid gap-4 md:grid-cols-4">
@@ -285,15 +278,12 @@ async function deleteTemplate() {
 
       <section class="grid gap-6 xl:grid-cols-2">
         <SurfacePanel strong padded="lg">
-          <Kicker>{{ t("gameManageView.quizKicker") }}</Kicker>
-          <p
-            class="mt-4 text-3xl font-semibold tracking-[-0.05em] text-foreground"
-          >
+          <p class="text-3xl font-semibold tracking-[-0.05em] text-foreground">
             {{
               t("gameManageView.quizReady", { count: game.questions.length })
             }}
           </p>
-          <p class="mt-3 text-sm leading-6 text-[color:var(--text-muted)]">
+          <p class="mt-3 text-[1.05rem] text-[color:var(--text-muted)]">
             {{
               t("gameManageView.lastUpdated", {
                 value: formatTimestamp(game.updatedAt),
@@ -318,17 +308,14 @@ async function deleteTemplate() {
         </SurfacePanel>
 
         <SurfacePanel padded="lg">
-          <Kicker>{{ t("gameManageView.liveRoomKicker") }}</Kicker>
-          <p
-            class="mt-4 text-3xl font-semibold tracking-[-0.05em] text-foreground"
-          >
+          <p class="text-3xl font-semibold tracking-[-0.05em] text-foreground">
             {{
               gameStatus?.activeSessionId
                 ? t("gameManageView.liveRoomActive")
                 : t("gameManageView.liveRoomInactive")
             }}
           </p>
-          <p class="mt-3 text-sm leading-6 text-[color:var(--text-muted)]">
+          <p class="mt-3 text-[1.05rem] text-[color:var(--text-muted)]">
             {{ t("gameManageView.liveRoomBody") }}
           </p>
 
@@ -403,7 +390,7 @@ async function deleteTemplate() {
           </div>
           <p
             v-if="currentSession.reusedExisting"
-            class="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--text-muted)]"
+            class="mt-4 text-base font-bold text-[color:var(--text-muted)]"
           >
             {{ t("gameManageView.usingCurrentRoom") }}
           </p>
@@ -471,7 +458,7 @@ async function deleteTemplate() {
                     localizedOptionText(option)
                   }}</span>
                   <span
-                    class="rounded-full border px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.18em]"
+                    class="rounded-full border px-3 py-1 text-base font-bold"
                     :class="
                       question.correctOptionId === option.id
                         ? 'border-primary/20 bg-primary/10 text-primary'
@@ -525,7 +512,7 @@ async function deleteTemplate() {
               <SurfacePanel
                 v-if="localizedRevealText(question)"
                 strong
-                class="text-base leading-7 font-medium text-foreground"
+                class="text-[1.1rem] font-medium text-foreground"
               >
                 <Kicker class="text-primary">
                   {{ t("gameManageView.answerNote") }}

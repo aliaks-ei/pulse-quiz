@@ -4,14 +4,14 @@ import { getPastRoomLabel, getPhaseLabel, pageTitleKeys } from "@/lib/uiCopy"
 
 describe("getPhaseLabel", () => {
   it("resolves a known phase to its localized label", () => {
-    expect(getPhaseLabel("lobby")).toBe("Lobby")
-    expect(getPhaseLabel("finished")).toBe("Results")
+    expect(getPhaseLabel("lobby")).toBe("Waiting for players")
+    expect(getPhaseLabel("finished")).toBe("Final scores")
   })
 })
 
 describe("getPastRoomLabel", () => {
   it("resolves a past-room phase label", () => {
-    expect(getPastRoomLabel("lobby")).toBe("Lobby Ended Early")
+    expect(getPastRoomLabel("lobby")).toBe("Ended before it started")
   })
 })
 

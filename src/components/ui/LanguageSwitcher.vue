@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onClickOutside, useEventListener } from "@vueuse/core"
-import { ChevronDown } from "lucide-vue-next"
+import { ChevronDown, Globe } from "lucide-vue-next"
 import { computed, nextTick, ref, watch } from "vue"
 
 import { currentAppLocale, setAppLocale } from "@/i18n"
@@ -10,14 +10,12 @@ import {
   type AppLocale,
 } from "@/i18n/locale"
 
-withDefaults(
-  defineProps<{
-    inverted?: boolean
-  }>(),
-  {
-    inverted: false,
-  },
-)
+// `inverted` is accepted for older callers; every screen is light now.
+// `compact` shows "EN" next to the globe on narrow phone bars.
+defineProps<{
+  inverted?: boolean
+  compact?: boolean
+}>()
 
 const isOpen = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
@@ -94,20 +92,18 @@ watch(isOpen, async (open) => {
   <div ref="rootRef" class="relative">
     <button
       type="button"
-      class="inline-flex min-w-20 items-center justify-between gap-2 rounded-full border px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition"
-      :class="
-        inverted
-          ? 'border-white/10 bg-white/8 text-white/84 hover:bg-white/12'
-          : 'border-warm-border bg-white/86 text-foreground shadow-[0_10px_24px_rgba(58,38,28,0.08)] hover:bg-white'
-      "
+      class="inline-flex min-h-11 items-center gap-2 rounded-[0.65rem] border-2 border-field bg-white px-3 text-base font-bold text-foreground transition hover:bg-secondary"
       aria-haspopup="menu"
       :aria-expanded="isOpen"
       :aria-label="$t('locale.switcher.ariaLabel')"
       @click="toggleOpen"
     >
-      <span>{{ activeOption.shortLabel }}</span>
+      <Globe class="size-5" aria-hidden="true" />
+      <span>{{
+        compact ? activeOption.shortLabel : activeOption.nativeLabel
+      }}</span>
       <ChevronDown
-        class="size-3 transition"
+        class="size-4 transition"
         :class="isOpen ? 'rotate-180' : ''"
       />
     </button>
@@ -116,12 +112,7 @@ watch(isOpen, async (open) => {
       <div
         v-if="isOpen"
         ref="menuRef"
-        class="fixed z-[130] rounded-[1.2rem] border p-2 shadow-[0_18px_38px_rgba(36,24,18,0.18)] backdrop-blur-md"
-        :class="
-          inverted
-            ? 'border-white/10 bg-[rgba(50,36,30,0.95)] text-white'
-            : 'border-warm-border bg-[rgba(255,251,246,0.96)] text-foreground'
-        "
+        class="fixed z-[130] rounded-[0.85rem] border-2 border-warm-border bg-white p-2 text-foreground shadow-[0_14px_36px_rgba(36,24,18,0.16)]"
         :style="menuStyle"
         role="menu"
       >
@@ -129,25 +120,17 @@ watch(isOpen, async (open) => {
           v-for="option in appLocaleOptions"
           :key="option.code"
           type="button"
-          class="flex w-full items-center justify-between rounded-[0.95rem] px-3 py-2 text-left text-sm transition"
+          class="flex min-h-12 w-full items-center justify-between gap-4 rounded-[0.6rem] px-3 text-left text-base font-bold transition"
           :class="
             option.code === activeLocale
-              ? inverted
-                ? 'bg-white/10 text-white'
-                : 'bg-primary/10 text-primary'
-              : inverted
-                ? 'text-white/76 hover:bg-white/8 hover:text-white'
-                : 'text-foreground/72 hover:bg-white hover:text-foreground'
+              ? 'bg-secondary text-primary'
+              : 'text-foreground hover:bg-muted'
           "
           role="menuitemradio"
           :aria-checked="option.code === activeLocale"
           @click="selectLocale(option.code)"
         >
           <span>{{ option.nativeLabel }}</span>
-          <span
-            class="text-[0.68rem] font-semibold uppercase tracking-[0.18em] opacity-56"
-            >{{ option.shortLabel }}</span
-          >
         </button>
       </div>
     </Teleport>

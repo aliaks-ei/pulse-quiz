@@ -39,6 +39,8 @@ export type AvatarKey = (typeof AVATAR_KEYS)[number]
 
 export const DEFAULT_AVATAR_KEY: AvatarKey = "avatar-01"
 export const DEFAULT_QUESTION_POINTS = 1
+// Long enough to read the question on the TV and answer on a phone.
+export const DEFAULT_QUESTION_SECONDS = 45
 export const MIN_QUESTION_POINTS = 1
 export const MAX_QUESTION_POINTS = 10
 export const DEFAULT_SECTION_INTERMISSION_SECONDS = 10

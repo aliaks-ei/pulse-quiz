@@ -1,21 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
+import { onMounted, ref } from "vue"
+import { ArrowRight, Ellipsis, Pencil, Play, Plus } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import { useRouter } from "vue-router"
 
 import LibraryListSkeleton from "@/components/library/LibraryListSkeleton.vue"
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue"
 import PageShell from "@/components/layout/PageShell.vue"
-import Badge from "@/components/ui/Badge.vue"
+import PageHeader from "@/components/layout/PageHeader.vue"
 import Button from "@/components/ui/Button.vue"
-import Kicker from "@/components/ui/Kicker.vue"
-import SurfacePanel from "@/components/ui/SurfacePanel.vue"
-import {
-  deriveGameStatus,
-  formatTimestamp,
-  getCanonicalSessionRoute,
-} from "@/lib/sessionHelpers"
+import { formatTimestamp, getCanonicalSessionRoute } from "@/lib/sessionHelpers"
 import { gameService } from "@/services/gameService"
+import { useAuthStore } from "@/stores/auth"
 import type { GameStatusSummary } from "@/types/domain"
 const games = ref<GameStatusSummary[]>([])
 const isLoading = ref(false)
@@ -24,12 +20,10 @@ const isEndingSession = ref(false)
 const error = ref<string | null>(null)
 const pendingDelete = ref<GameStatusSummary | null>(null)
 const pendingEndSession = ref<GameStatusSummary | null>(null)
+const startingGameId = ref<string | null>(null)
 const { t } = useI18n()
 const router = useRouter()
-
-const gameRows = computed(() =>
-  games.value.map((game) => ({ game, status: deriveGameStatus(game) })),
-)
+const authStore = useAuthStore()
 
 async function loadGames() {
   isLoading.value = true
@@ -88,8 +82,27 @@ async function confirmEndSession() {
   }
 }
 
-function openGame(gameId: string) {
-  void router.push(`/games/${gameId}`)
+async function startGame(gameId: string) {
+  if (startingGameId.value) return
+  startingGameId.value = gameId
+  error.value = null
+
+  try {
+    const session = await gameService.startSession(gameId)
+    await router.push(`/session/${session.sessionId}/lobby`)
+  } catch (startError) {
+    error.value =
+      startError instanceof Error
+        ? startError.message
+        : t("gameManageView.launchError")
+  } finally {
+    startingGameId.value = null
+  }
+}
+
+function spacedCode(code: string | null) {
+  if (!code) return ""
+  return code.length === 8 ? `${code.slice(0, 4)} ${code.slice(4)}` : code
 }
 
 onMounted(() => {
@@ -98,144 +111,182 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageShell padded stack>
-    <div
-      class="family-stage p-[var(--space-surface-tablet)] md:p-[var(--space-surface-large)]"
-    >
-      <div class="relative flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <Kicker class="text-inverse-muted">
-            {{ t("libraryView.kicker") }}
-          </Kicker>
-          <h1
-            class="app-title mt-4 max-w-3xl font-display font-semibold text-white"
-          >
-            {{ t("libraryView.title") }}
-          </h1>
-          <p class="mt-4 max-w-2xl text-base leading-7 text-inverse-body">
-            {{ t("libraryView.body") }}
-          </p>
-        </div>
-
-        <div class="flex flex-wrap gap-3">
-          <Button to="/sessions/history" variant="secondary">
-            {{ t("nav.pastRooms") }}
-          </Button>
-          <Button to="/games/new">{{ t("common.newQuiz") }}</Button>
-        </div>
-      </div>
-    </div>
-
-    <LibraryListSkeleton v-if="isLoading && games.length === 0" />
-
-    <SurfacePanel v-else-if="error" role="alert" class="text-sm text-error">
-      {{ error }}
-    </SurfacePanel>
-
-    <SurfacePanel v-else-if="!games.length" padded="lg">
-      <p class="text-lg font-semibold text-foreground">
-        {{ t("libraryView.emptyTitle") }}
-      </p>
-      <p class="mt-2 max-w-xl text-sm leading-6 text-[color:var(--text-muted)]">
-        {{ t("libraryView.emptyBody") }}
-      </p>
-      <Button to="/games/new" class="mt-5">
-        {{ t("common.createQuiz") }}
-      </Button>
-    </SurfacePanel>
-
-    <SurfacePanel v-else padded="none" class="overflow-hidden">
-      <article
-        v-for="({ game, status }, index) in gameRows"
-        :key="game.gameId"
-        class="grid cursor-pointer items-center gap-5 px-5 py-5 transition duration-200 hover:bg-white/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[minmax(16rem,1fr)_minmax(7rem,auto)_minmax(8rem,auto)_auto] md:px-6"
-        :class="index !== gameRows.length - 1 ? 'surface-line' : ''"
-        role="link"
-        tabindex="0"
-        @click="openGame(game.gameId)"
-        @keydown.enter="openGame(game.gameId)"
-        @keydown.space.prevent="openGame(game.gameId)"
+  <PageShell>
+    <div class="mx-auto max-w-[58rem]">
+      <PageHeader
+        :title="t('libraryView.title')"
+        :subtitle="
+          authStore.userEmail
+            ? t('libraryView.signedInAs', { email: authStore.userEmail })
+            : null
+        "
       >
-        <div class="min-w-0">
-          <h2
-            class="truncate text-xl font-semibold tracking-[-0.04em] text-foreground md:text-2xl"
+        <template v-if="games.length" #actions>
+          <Button to="/games/new" variant="secondary">
+            <Plus class="size-5" aria-hidden="true" />
+            {{ t("common.newQuiz") }}
+          </Button>
+        </template>
+      </PageHeader>
+
+      <p v-if="error" role="alert" class="notice notice-error mt-5">
+        {{ error }}
+      </p>
+
+      <LibraryListSkeleton
+        v-if="isLoading && games.length === 0"
+        class="mt-6"
+      />
+
+      <section v-else-if="!games.length && !error" class="mt-6 max-w-[34rem]">
+        <p class="text-[1.15rem]">{{ t("libraryView.emptyBody") }}</p>
+        <ol class="steps my-6">
+          <li>
+            <p>
+              <b class="text-foreground">{{
+                t("libraryView.emptyStep1Title")
+              }}</b>
+              {{ t("libraryView.emptyStep1Body") }}
+            </p>
+          </li>
+          <li>
+            <p>
+              <b class="text-foreground">{{
+                t("libraryView.emptyStep2Title")
+              }}</b>
+              {{ t("libraryView.emptyStep2Body") }}
+            </p>
+          </li>
+          <li>
+            <p>
+              <b class="text-foreground">{{
+                t("libraryView.emptyStep3Title")
+              }}</b>
+              {{ t("libraryView.emptyStep3Body") }}
+            </p>
+          </li>
+        </ol>
+        <Button to="/games/new" size="lg" block>
+          <Plus class="size-5" aria-hidden="true" />
+          {{ t("common.createQuiz") }}
+        </Button>
+      </section>
+
+      <ul v-else class="mt-6 grid gap-4">
+        <li
+          v-for="game in games"
+          :key="game.gameId"
+          class="panel grid gap-4 md:grid-cols-[1fr_auto] md:items-center"
+        >
+          <p
+            v-if="game.activeSessionId"
+            class="notice notice-ok font-bold md:col-span-2"
           >
-            {{ game.title }}
-          </h2>
-          <div class="mt-2 flex flex-wrap items-center gap-2.5">
-            <p class="text-sm text-[color:var(--text-muted)]">
+            <span
+              class="mt-1.5 size-3 shrink-0 rounded-full bg-success"
+              aria-hidden="true"
+            />
+            {{
+              t("libraryView.liveNow", {
+                code: spacedCode(game.activeInviteCode),
+              })
+            }}
+          </p>
+
+          <div class="min-w-0">
+            <h2 class="text-[1.3rem] font-extrabold text-foreground">
+              {{ game.title }}
+            </h2>
+            <p class="text-[color:var(--text-muted)]">
+              {{ t("libraryView.questionsCount", game.questionCount) }}
               {{
                 t("libraryView.updatedAt", {
                   value: formatTimestamp(game.updatedAt),
                 })
               }}
             </p>
-            <Badge
-              :tone="status.tone"
-              class="px-3 py-1 text-xs normal-case tracking-normal"
-            >
-              {{ status.label }}
-            </Badge>
-            <span class="soft-pill px-3 py-1 text-xs">
-              {{
-                t("libraryView.questionsCount", { count: game.questionCount })
-              }}
-            </span>
           </div>
-        </div>
 
-        <div>
-          <p class="text-xs font-semibold text-[color:var(--text-muted)]">
-            {{ t("libraryView.room") }}
-          </p>
-          <p class="mt-1 text-base font-semibold text-foreground">
-            {{ status.detail }}
-          </p>
-        </div>
+          <div class="flex flex-wrap gap-2.5">
+            <template v-if="game.activeSessionId && game.activePhase">
+              <Button
+                :to="
+                  getCanonicalSessionRoute(
+                    game.activeSessionId,
+                    game.activePhase,
+                  )
+                "
+                class="max-md:w-full"
+              >
+                {{ t("common.openRoom") }}
+                <ArrowRight class="size-5" aria-hidden="true" />
+              </Button>
+              <Button variant="secondary" @click="pendingEndSession = game">
+                {{ t("common.endRoom") }}
+              </Button>
+            </template>
+            <template v-else>
+              <Button
+                class="max-md:w-full"
+                :loading="startingGameId === game.gameId"
+                :disabled="startingGameId !== null"
+                @click="startGame(game.gameId)"
+              >
+                <Play
+                  v-if="startingGameId !== game.gameId"
+                  class="size-5"
+                  aria-hidden="true"
+                />
+                {{ t("common.startRoom") }}
+              </Button>
+              <Button :to="`/games/${game.gameId}/edit`" variant="secondary">
+                <Pencil class="size-5" aria-hidden="true" />
+                {{ t("libraryView.editQuiz") }}
+              </Button>
+            </template>
 
-        <div>
-          <p class="text-xs font-semibold text-[color:var(--text-muted)]">
-            {{ t("libraryView.code") }}
-          </p>
-          <p class="mt-1 text-base font-semibold text-foreground">
-            {{ game.activeInviteCode ?? t("libraryView.noRoomLive") }}
-          </p>
-        </div>
-
-        <div class="flex flex-wrap gap-3 md:justify-end">
-          <Button
-            :to="`/games/${game.gameId}/edit`"
-            size="sm"
-            variant="secondary"
-            @click.stop
-          >
-            {{ t("common.edit") }}
-          </Button>
-          <Button
-            v-if="game.activeSessionId && game.activePhase"
-            :to="
-              getCanonicalSessionRoute(game.activeSessionId, game.activePhase)
-            "
-            size="sm"
-            variant="secondary"
-            @click.stop
-          >
-            {{ t("common.openRoom") }}
-          </Button>
-          <Button
-            v-if="game.activeSessionId"
-            size="sm"
-            variant="danger"
-            @click.stop="pendingEndSession = game"
-          >
-            {{ t("common.endRoom") }}
-          </Button>
-          <Button size="sm" variant="danger" @click.stop="pendingDelete = game">
-            {{ t("common.delete") }}
-          </Button>
-        </div>
-      </article>
-    </SurfacePanel>
+            <details class="group relative">
+              <summary
+                class="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-[0.75rem] border-2 border-field bg-white px-5 font-bold text-foreground hover:bg-secondary [&::-webkit-details-marker]:hidden"
+              >
+                <Ellipsis class="size-5" aria-hidden="true" />
+                {{ t("common.more") }}
+              </summary>
+              <div
+                class="absolute right-0 z-20 mt-2 grid min-w-64 gap-1 rounded-[0.85rem] border-2 border-warm-border bg-white p-2 shadow-[0_14px_36px_rgba(36,24,18,0.16)]"
+              >
+                <RouterLink
+                  :to="`/games/${game.gameId}`"
+                  class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
+                >
+                  {{ t("libraryView.quizDetails") }}
+                </RouterLink>
+                <RouterLink
+                  :to="`/games/${game.gameId}/walkthrough`"
+                  class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
+                >
+                  {{ t("gameManageView.walkthrough") }}
+                </RouterLink>
+                <RouterLink
+                  v-if="game.activeSessionId"
+                  :to="`/games/${game.gameId}/edit`"
+                  class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
+                >
+                  {{ t("libraryView.editQuiz") }}
+                </RouterLink>
+                <button
+                  type="button"
+                  class="flex min-h-12 items-center rounded-[0.5rem] px-3 text-left font-bold text-destructive hover:bg-danger-surface"
+                  @click="pendingDelete = game"
+                >
+                  {{ t("common.deleteQuiz") }}
+                </button>
+              </div>
+            </details>
+          </div>
+        </li>
+      </ul>
+    </div>
 
     <ConfirmDialog
       :is-open="Boolean(pendingDelete)"

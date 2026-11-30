@@ -21,12 +21,12 @@ const QUESTION_ROWS = 3
       class="family-stage p-[var(--space-surface-tablet)] md:p-[var(--space-surface-large)]"
     >
       <div class="flex flex-wrap items-center gap-3">
-        <Skeleton tone="dark" width="5rem" height="1.5rem" rounded="full" />
-        <Skeleton tone="dark" width="6rem" height="1.5rem" rounded="full" />
+        <Skeleton width="5rem" height="1.5rem" rounded="full" />
+        <Skeleton width="6rem" height="1.5rem" rounded="full" />
       </div>
-      <Skeleton tone="dark" class="mt-6" width="60%" height="2.5rem" />
-      <Skeleton tone="dark" class="mt-4" width="80%" height="1rem" />
-      <Skeleton tone="dark" class="mt-2" width="55%" height="1rem" />
+      <Skeleton class="mt-6" width="60%" height="2.5rem" />
+      <Skeleton class="mt-4" width="80%" height="1rem" />
+      <Skeleton class="mt-2" width="55%" height="1rem" />
 
       <div class="mt-8 grid gap-4 md:grid-cols-4">
         <PaperCard

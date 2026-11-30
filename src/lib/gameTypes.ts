@@ -1,5 +1,6 @@
 import {
   DEFAULT_QUESTION_POINTS,
+  DEFAULT_QUESTION_SECONDS,
   type GameModeDefinition,
   type QuestionType,
   type QuestionTypeDefinition,
@@ -18,7 +19,7 @@ const singleChoice: QuestionTypeDefinition = {
 
     return {
       prompt: "",
-      durationSeconds: 20,
+      durationSeconds: DEFAULT_QUESTION_SECONDS,
       points: DEFAULT_QUESTION_POINTS,
       options,
       correctOptionId: options[0].id,

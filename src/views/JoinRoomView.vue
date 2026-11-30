@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue"
+import { ArrowRight, Camera } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import { useRouter } from "vue-router"
 
 import PageShell from "@/components/layout/PageShell.vue"
-import Badge from "@/components/ui/Badge.vue"
+import StepProgress from "@/components/ui/StepProgress.vue"
 import Button from "@/components/ui/Button.vue"
-import Input from "@/components/ui/Input.vue"
-import Kicker from "@/components/ui/Kicker.vue"
-import PaperCard from "@/components/ui/PaperCard.vue"
-import SurfacePanel from "@/components/ui/SurfacePanel.vue"
 import { gameService, isInvalidInviteError } from "@/services/gameService"
 
 const router = useRouter()
@@ -19,11 +16,21 @@ const error = ref<string | null>(null)
 const { t } = useI18n()
 
 const normalizedRoomCode = computed(() =>
-  roomCode.value.trim().replace(/\s+/g, "").toUpperCase(),
+  roomCode.value.replace(/[^a-z0-9]/gi, "").toUpperCase(),
 )
 
-watch(roomCode, () => {
+// Show the code the way the TV shows it: two groups of four.
+watch(roomCode, (value) => {
   error.value = null
+  const compact = value
+    .replace(/[^a-z0-9]/gi, "")
+    .toUpperCase()
+    .slice(0, 16)
+  const formatted =
+    compact.length > 4 && compact.length <= 8
+      ? `${compact.slice(0, 4)} ${compact.slice(4)}`
+      : compact
+  if (formatted !== value) roomCode.value = formatted
 })
 
 async function openRoom() {
@@ -37,7 +44,7 @@ async function openRoom() {
     await router.push(`/join/${normalizedRoomCode.value}`)
   } catch (openRoomError) {
     error.value = isInvalidInviteError(openRoomError)
-      ? t("joinLandingView.invalidCode")
+      ? t("joinLandingView.invalidCode", { code: roomCode.value })
       : t("joinView.openRoomError")
   } finally {
     isOpeningRoom.value = false
@@ -46,87 +53,62 @@ async function openRoom() {
 </script>
 
 <template>
-  <PageShell class="flex min-h-[calc(100svh-7rem)] items-center py-8 md:py-10">
-    <section
-      class="family-stage grid w-full gap-6 p-[var(--space-surface-tablet)] md:p-[var(--space-surface-large)] lg:grid-cols-[0.95fr_1.05fr]"
-    >
-      <SurfacePanel strong padded="lg">
-        <Badge tone="accent">{{ t("joinLandingView.badge") }}</Badge>
-        <h1
-          class="app-title mt-6 max-w-xl font-display font-semibold text-foreground"
-        >
-          {{ t("joinLandingView.title") }}
-        </h1>
+  <PageShell>
+    <div class="mx-auto max-w-[30rem]">
+      <StepProgress :current="1" :total="2" />
+      <h1 class="app-title mt-3 font-extrabold text-foreground">
+        {{ t("joinLandingView.title") }}
+      </h1>
+      <p class="mt-3 text-[1.15rem]">{{ t("joinLandingView.body") }}</p>
+
+      <form class="mt-6 grid gap-4" @submit.prevent="openRoom">
+        <label for="room-code" class="field-label">
+          {{ t("joinLandingView.codeLabel") }}
+        </label>
+        <input
+          id="room-code"
+          v-model="roomCode"
+          type="text"
+          inputmode="text"
+          autocapitalize="characters"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          maxlength="17"
+          :aria-invalid="error ? 'true' : undefined"
+          aria-describedby="room-code-error"
+          class="min-h-16 w-full rounded-[0.65rem] border-2 border-field bg-white px-4 text-center text-[1.8rem] font-extrabold uppercase tracking-[0.18em] text-foreground outline-none focus:outline-3 focus:outline-offset-2 focus:outline-ring aria-[invalid=true]:border-destructive"
+        />
+
         <p
-          class="mt-4 max-w-xl text-sm leading-6 text-[color:var(--text-muted)]"
+          v-if="error"
+          id="room-code-error"
+          role="alert"
+          class="notice notice-error"
         >
-          {{ t("joinLandingView.body") }}
+          {{ error }}
         </p>
 
-        <div class="mt-8 grid gap-3">
-          <PaperCard class="px-5 py-4">
-            <Kicker>{{ t("joinLandingView.codeKicker") }}</Kicker>
-            <p class="mt-3 text-lg font-semibold text-foreground">
-              {{ t("joinLandingView.codeTitle") }}
-            </p>
-            <p class="mt-2 text-sm leading-6 text-[color:var(--text-muted)]">
-              {{ t("joinLandingView.codeBody") }}
-            </p>
-          </PaperCard>
-        </div>
-      </SurfacePanel>
-
-      <form @submit.prevent="openRoom">
-        <SurfacePanel padded="lg">
-          <Kicker>{{ t("joinLandingView.panelKicker") }}</Kicker>
-          <h2
-            class="mt-3 text-[1.9rem] font-semibold tracking-[-0.05em] text-foreground"
-          >
-            {{ t("joinLandingView.panelTitle") }}
-          </h2>
-          <p class="mt-3 text-sm leading-6 text-[color:var(--text-muted)]">
-            {{ t("joinLandingView.panelBody") }}
-          </p>
-
-          <div class="mt-8 space-y-3">
-            <label
-              for="room-code"
-              class="text-chip font-semibold uppercase tracking-[0.28em] text-[color:var(--text-subtle)]"
-            >
-              {{ t("joinLandingView.codeLabel") }}
-            </label>
-            <Input
-              id="room-code"
-              v-model="roomCode"
-              :placeholder="t('joinLandingView.codePlaceholder')"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-            />
-          </div>
-
-          <p v-if="error" role="alert" class="mt-4 text-sm text-error">
-            {{ error }}
-          </p>
-
-          <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button
-              type="submit"
-              :disabled="!normalizedRoomCode || isOpeningRoom"
-              size="lg"
-            >
-              {{
-                isOpeningRoom
-                  ? t("joinLandingView.openingRoom")
-                  : t("joinLandingView.continueToRoom")
-              }}
-            </Button>
-            <Button to="/" size="lg" variant="secondary">
-              {{ t("common.home") }}
-            </Button>
-          </div>
-        </SurfacePanel>
+        <Button
+          type="submit"
+          size="lg"
+          block
+          :loading="isOpeningRoom"
+          :disabled="!normalizedRoomCode"
+        >
+          {{
+            isOpeningRoom
+              ? t("joinLandingView.openingRoom")
+              : t("joinLandingView.continueToRoom")
+          }}
+          <ArrowRight v-if="!isOpeningRoom" class="size-5" aria-hidden="true" />
+        </Button>
       </form>
-    </section>
+
+      <div class="notice notice-info mt-5">
+        <Camera class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+        <p>{{ t("joinLandingView.qrHint") }}</p>
+      </div>
+    </div>
   </PageShell>
 </template>

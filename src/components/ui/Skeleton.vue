@@ -29,9 +29,8 @@ const radiusClass = computed(
     })[props.rounded],
 )
 
-const toneClass = computed(() =>
-  props.tone === "dark" ? "bg-white/12" : "bg-black/8",
-)
+// Every screen is light now, so both tones share one fill.
+const toneClass = "bg-black/8"
 </script>
 
 <template>

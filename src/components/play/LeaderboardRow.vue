@@ -21,7 +21,7 @@ withDefaults(
     avatarKey: null,
     avatarAssetPath: null,
     secondary: null,
-    primaryClass: "text-3xl font-semibold text-foreground",
+    primaryClass: "text-3xl font-extrabold text-foreground",
     rank: null,
     compact: false,
     isCurrent: false,
@@ -42,7 +42,7 @@ withDefaults(
       >
         <span
           v-if="rank != null"
-          class="shrink-0 text-xs font-semibold text-[color:var(--text-muted)]"
+          class="shrink-0 font-bold text-[color:var(--text-muted)]"
           :class="compact ? 'w-7 text-center' : 'w-8 text-center'"
         >
           #{{ rank }}
@@ -57,22 +57,19 @@ withDefaults(
         <div class="min-w-0">
           <div class="flex min-w-0 items-center gap-2">
             <p
-              class="truncate font-semibold text-foreground"
-              :class="compact ? 'text-base' : 'text-xl'"
+              class="truncate font-extrabold text-foreground"
+              :class="compact ? 'text-base' : 'text-[1.25rem]'"
             >
               {{ name }}
             </p>
             <span
               v-if="isCurrent && currentLabel"
-              class="shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-primary"
+              class="shrink-0 rounded-[0.4rem] bg-secondary px-2 py-0.5 text-[0.85rem] font-bold text-primary"
             >
               {{ currentLabel }}
             </span>
           </div>
-          <p
-            v-if="secondary"
-            class="mt-1 text-xs uppercase tracking-[0.16em] text-foreground/48"
-          >
+          <p v-if="secondary" class="mt-0.5 text-[color:var(--text-muted)]">
             {{ secondary }}
           </p>
         </div>

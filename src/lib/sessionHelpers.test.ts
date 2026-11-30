@@ -130,8 +130,8 @@ describe("deriveGameStatus", () => {
         }),
       ),
     ).toMatchObject({
-      label: "Room Open",
-      detail: "Players in the lobby: 3",
+      label: "Waiting for players",
+      detail: "Players waiting: 3",
       canReopen: true,
     })
 
@@ -145,8 +145,8 @@ describe("deriveGameStatus", () => {
         }),
       ),
     ).toMatchObject({
-      label: "Live Now",
-      detail: "Host is away",
+      label: "Running now",
+      detail: "The game screen is closed",
       canReopen: true,
     })
 
@@ -160,8 +160,8 @@ describe("deriveGameStatus", () => {
         }),
       ),
     ).toMatchObject({
-      label: "Live Now",
-      detail: "Answer on screen",
+      label: "Running now",
+      detail: "On the TV: Answer",
       canReopen: true,
     })
   })
@@ -179,7 +179,7 @@ describe("deriveGameStatus", () => {
           activeHostConnected: true,
         }),
       ).detail,
-    ).toBe("Na ekranie: Odpowiedź")
+    ).toBe("Na telewizorze: Odpowiedź")
 
     const value = "2026-03-27T18:00:00.000Z"
     expect(formatTimestamp(value)).toBe(

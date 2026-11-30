@@ -204,35 +204,31 @@ async function exitWalkthrough() {
 </script>
 
 <template>
-  <div
-    class="min-h-[100svh] bg-[linear-gradient(180deg,rgba(79,58,49,0.96),rgba(62,45,38,0.96))]"
-  >
+  <div class="min-h-[100svh] bg-background">
     <header
-      class="sticky top-0 z-50 border-b border-white/10 bg-[rgba(62,45,38,0.92)] px-4 py-3 shadow-[0_16px_34px_rgba(18,12,9,0.16)] backdrop-blur-xl md:px-6"
+      class="z-50 border-b-2 border-warm-border bg-white px-4 py-3 md:sticky md:top-0 md:px-6"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 flex-wrap items-center gap-2">
           <Badge tone="default">{{ t("walkthroughView.privateBadge") }}</Badge>
-          <p
-            class="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--text-inverse-body)]"
-          >
+          <p class="text-base font-bold text-[color:var(--text-muted)]">
             {{ phaseLabel || t("walkthroughView.badge") }}
           </p>
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2">
           <div
-            class="flex rounded-full border border-white/10 bg-white/8 p-1"
+            class="flex rounded-[0.75rem] border-2 border-field bg-white p-1"
             role="group"
             :aria-label="t('walkthroughView.modeToggle')"
           >
             <button
               type="button"
-              class="h-9 rounded-full px-3 text-xs font-semibold uppercase tracking-[0.16em] transition"
+              class="min-h-10 rounded-[0.5rem] px-3 text-base font-bold transition"
               :class="
                 isHostPreview
-                  ? 'bg-white text-foreground shadow-[0_8px_18px_rgba(12,8,6,0.18)]'
-                  : 'text-white/78 hover:bg-white/10 hover:text-white'
+                  ? 'bg-foreground text-white'
+                  : 'text-foreground hover:bg-secondary'
               "
               @click="setMode('host')"
             >
@@ -240,11 +236,11 @@ async function exitWalkthrough() {
             </button>
             <button
               type="button"
-              class="h-9 rounded-full px-3 text-xs font-semibold uppercase tracking-[0.16em] transition"
+              class="min-h-10 rounded-[0.5rem] px-3 text-base font-bold transition"
               :class="
                 !isHostPreview
-                  ? 'bg-white text-foreground shadow-[0_8px_18px_rgba(12,8,6,0.18)]'
-                  : 'text-white/78 hover:bg-white/10 hover:text-white'
+                  ? 'bg-foreground text-white'
+                  : 'text-foreground hover:bg-secondary'
               "
               @click="setMode('player')"
             >
@@ -280,7 +276,7 @@ async function exitWalkthrough() {
     >
       <section
         v-if="isHostPreview"
-        class="flex min-h-[calc(100svh-4.75rem)] flex-col px-[clamp(1.25rem,4vw,6rem)] py-[clamp(1rem,2vh,2rem)] text-white"
+        class="flex min-h-[calc(100svh-4.75rem)] flex-col px-[clamp(1.25rem,4vw,6rem)] py-[clamp(1rem,2vh,2rem)]"
       >
         <div
           class="flex h-20 shrink-0 items-center justify-between gap-4 pr-[clamp(11rem,17vw,19rem)]"
@@ -316,7 +312,7 @@ async function exitWalkthrough() {
 
       <section
         v-else
-        class="mx-auto flex min-h-[calc(100svh-4.75rem)] w-full max-w-4xl flex-col justify-center overflow-hidden px-4 py-4 text-white md:px-8 md:py-6"
+        class="mx-auto flex min-h-[calc(100svh-4.75rem)] w-full max-w-4xl flex-col justify-center overflow-hidden px-4 py-4 md:px-8 md:py-6"
       >
         <div class="flex min-h-0 flex-col justify-center py-3 text-center">
           <Skeleton
@@ -427,6 +423,8 @@ async function exitWalkthrough() {
             :server-synced-timer="false"
             :question="currentQuestion"
             :primary-locale="game.primaryLocale"
+            :leaderboard-entries="leaderboardEntries"
+            :current-player-id="state.participant.playerId"
             @submit="submitAnswer"
           />
 

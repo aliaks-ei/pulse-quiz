@@ -117,6 +117,19 @@ export const useAuthStore = defineStore("auth", () => {
     if (error) throw error
   }
 
+  // The email carries a code as well as a link. The code works on any
+  // device; the link only works in the browser that asked for it.
+  async function verifyEmailCode(email: string, code: string) {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: code.replace(/\D/g, ""),
+      type: "email",
+    })
+
+    if (error) throw error
+    syncSession(data.session)
+  }
+
   async function signInWithGoogle(next = "/library") {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -175,6 +188,7 @@ export const useAuthStore = defineStore("auth", () => {
     restoreSession,
     ensureIdentity,
     signInWithMagicLink,
+    verifyEmailCode,
     signInWithGoogle,
     signOut,
     waitForHostSession,

@@ -129,8 +129,6 @@ export const router = createRouter({
         requiresIdentity: true,
         shell: "immersive",
         titleKey: pageTitleKeys.join,
-        hideTopChrome: true,
-        fullViewport: true,
       },
     },
     {

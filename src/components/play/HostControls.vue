@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { motion } from "motion-v"
+import { ArrowRight, Pause, Play } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 
 import SessionTimer from "@/components/play/SessionTimer.vue"
 import Button from "@/components/ui/Button.vue"
-import { useMotionPreferences } from "@/composables/useMotionPreferences"
 
 defineProps<{
   advanceLabel: string
@@ -25,62 +24,73 @@ const emit = defineEmits<{
   resume: []
 }>()
 
-const motionPreferences = useMotionPreferences()
 const { t } = useI18n()
 </script>
 
 <template>
-  <motion.aside
-    class="fixed right-[clamp(1.25rem,4vw,6rem)] top-[clamp(0.55rem,1.5vh,1.5rem)] z-40 flex h-20 items-center justify-end gap-3"
-    v-bind="motionPreferences.enter(0.12, 14)"
+  <!-- One dark bar at the bottom of the TV, always in the same place. -->
+  <aside
+    class="fixed inset-x-0 bottom-0 z-40 bg-foreground px-4 py-3 text-[#f5ece3] md:px-8"
+    :aria-label="t('hostControls.kicker')"
   >
-    <Button
-      :disabled="isAdvancing"
-      variant="secondary"
-      size="lg"
-      class="h-[clamp(2.35rem,2.45vw,4.25rem)] px-[clamp(1rem,1.4vw,2.25rem)] text-[clamp(0.85rem,0.85vw,1.45rem)] shadow-[0_16px_36px_rgba(12,8,6,0.2)]"
-      @click="emit('advance')"
-    >
-      {{ isAdvancing ? t("hostControls.moving") : advanceLabel }}
-    </Button>
-
-    <template v-if="!isQuestionActive && canPause">
-      <Button
-        v-if="isPaused"
-        :disabled="isResuming"
-        size="lg"
-        class="h-[clamp(2.35rem,2.45vw,4.25rem)] px-[clamp(1rem,1.4vw,2.25rem)] text-[clamp(0.85rem,0.85vw,1.45rem)] shadow-[0_16px_36px_rgba(12,8,6,0.2)]"
-        @click="emit('resume')"
+    <div class="flex flex-wrap items-center gap-3 md:gap-5">
+      <div
+        v-if="timerEndIso && !isQuestionActive"
+        class="min-w-48 flex-1 [&_.progress-track]:bg-white/20 [&_p]:text-[#f5ece3]"
       >
-        {{ isResuming ? t("hostControls.starting") : t("hostControls.resume") }}
-      </Button>
-      <Button
-        v-else
-        :disabled="isPausing"
-        variant="secondary"
-        size="lg"
-        class="h-[clamp(2.35rem,2.45vw,4.25rem)] px-[clamp(1rem,1.4vw,2.25rem)] text-[clamp(0.85rem,0.85vw,1.45rem)] shadow-[0_16px_36px_rgba(12,8,6,0.2)]"
-        @click="emit('pause')"
-      >
-        {{ isPausing ? t("hostControls.pausing") : t("hostControls.pause") }}
-      </Button>
-    </template>
+        <SessionTimer
+          :start-iso="timerStartIso"
+          :end-iso="timerEndIso"
+          :is-paused="isPaused"
+          size="sm"
+        />
+      </div>
+      <span v-else class="flex-1 text-lg font-bold">
+        {{ isPaused ? t("playView.pausedBanner") : t("hostControls.body") }}
+      </span>
 
-    <div class="grid size-20 shrink-0 place-items-center">
-      <SessionTimer
-        :start-iso="timerStartIso"
-        :end-iso="timerEndIso"
-        :is-paused="isPaused"
-        size="sm"
-      />
+      <template v-if="!isQuestionActive && canPause">
+        <Button
+          v-if="isPaused"
+          :disabled="isResuming"
+          class="!border-[#a8968a] !bg-transparent !text-[#f5ece3] hover:!bg-white/10"
+          variant="secondary"
+          @click="emit('resume')"
+        >
+          <Play class="size-5" aria-hidden="true" />
+          {{
+            isResuming ? t("hostControls.starting") : t("hostControls.resume")
+          }}
+        </Button>
+        <Button
+          v-else
+          :disabled="isPausing"
+          variant="secondary"
+          class="!border-[#a8968a] !bg-transparent !text-[#f5ece3] hover:!bg-white/10"
+          @click="emit('pause')"
+        >
+          <Pause class="size-5" aria-hidden="true" />
+          {{ isPausing ? t("hostControls.pausing") : t("hostControls.pause") }}
+        </Button>
+      </template>
+
+      <Button
+        :loading="isAdvancing"
+        size="lg"
+        class="!bg-[#e8885c] !text-foreground hover:!bg-[#f19a70]"
+        @click="emit('advance')"
+      >
+        {{ isAdvancing ? t("hostControls.moving") : advanceLabel }}
+        <ArrowRight class="size-5" aria-hidden="true" />
+      </Button>
     </div>
 
     <p
       v-if="actionError"
       role="alert"
-      class="absolute right-0 top-full mt-2 max-w-sm text-right text-sm text-error"
+      class="mt-2 rounded-[0.5rem] bg-danger-surface px-3 py-2 text-[#7a1f1f]"
     >
       {{ actionError }}
     </p>
-  </motion.aside>
+  </aside>
 </template>

@@ -5,7 +5,6 @@ import { useI18n } from "vue-i18n"
 
 import LeaderboardRow from "@/components/play/LeaderboardRow.vue"
 import SessionTimer from "@/components/play/SessionTimer.vue"
-import Kicker from "@/components/ui/Kicker.vue"
 import { useLeaderboardBar } from "@/composables/useLeaderboardBar"
 import { useMotionPreferences } from "@/composables/useMotionPreferences"
 import { useSessionStore } from "@/stores/session"
@@ -40,34 +39,23 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div v-if="presentation !== 'player'" class="flex flex-col gap-4">
+  <div v-if="presentation !== 'player'" class="flex flex-col gap-5 pb-28">
     <div class="text-center">
-      <Kicker class="!text-[color:var(--color-text-inverse-muted)]">
+      <p class="text-[1.2rem] font-bold text-[color:var(--text-muted)]">
         {{
           t("roundSummary.kicker", { current: roundNumber, total: roundTotal })
-        }}
-      </Kicker>
-      <p
-        v-if="sectionTitle"
-        class="mt-2 text-sm font-semibold uppercase tracking-[0.18em] text-[color:var(--color-text-inverse-body)]"
-      >
-        {{ sectionTitle }}
+        }}<template v-if="sectionTitle">: {{ sectionTitle }}</template>
       </p>
-      <h1 class="gameplay-title mt-4 font-display font-semibold text-white">
+      <h1 class="gameplay-title mt-2 font-extrabold text-foreground">
         {{ t("roundSummary.title") }}
       </h1>
-      <p
-        class="mx-auto mt-3 max-w-2xl text-base leading-7 text-[color:var(--color-text-inverse-body)]"
-      >
-        {{ t("roundSummary.body") }}
-      </p>
     </div>
 
-    <div class="space-y-4">
+    <div class="space-y-3">
       <motion.div
         v-for="(entry, index) in entries"
         :key="entry.playerId"
-        class="rounded-[1.25rem] border border-warm-border-soft bg-[rgba(255,251,247,0.94)] px-4 py-3.5 shadow-[0_8px_20px_rgba(55,37,26,0.06)] backdrop-blur-[8px]"
+        class="rounded-[0.85rem] border-2 border-warm-border bg-white px-4 py-3.5"
         layout
         v-bind="motionPreferences.enter(index * 0.04, 14)"
       >
@@ -75,16 +63,28 @@ const { t } = useI18n()
           :name="entry.displayName"
           :avatar-key="entry.avatarKey"
           :avatar-asset-path="entry.avatarAssetPath"
-          :primary="entry.pointsGained"
-          :secondary="String(entry.totalScore)"
+          :primary="
+            t(
+              'roundSummary.pointsEarned',
+              { score: entry.pointsGained },
+              entry.pointsGained,
+            )
+          "
+          :secondary="
+            t(
+              'roundSummary.totalPoints',
+              { score: entry.totalScore },
+              entry.totalScore,
+            )
+          "
           :fill-width="scoreFill(entry.totalScore)"
           :accent="accent(index)"
-          primary-class="text-[2.25rem] font-semibold text-primary"
+          primary-class="text-[1.8rem] font-extrabold text-primary"
         />
       </motion.div>
     </div>
 
-    <div class="mx-auto max-w-3xl">
+    <div class="mx-auto w-full max-w-3xl">
       <SessionTimer
         mode="bar"
         :label="t('roundSummary.leaderboardTimer')"
@@ -96,68 +96,51 @@ const { t } = useI18n()
     </div>
   </div>
 
-  <div v-else class="flex h-full flex-col text-white">
+  <div v-else class="flex h-full flex-col overflow-y-auto">
     <div class="text-center">
-      <Kicker class="!text-[color:var(--color-text-inverse-muted)]">
+      <p class="text-[1.1rem] font-bold text-[color:var(--text-muted)]">
         {{
           t("roundSummary.kicker", { current: roundNumber, total: roundTotal })
         }}
-      </Kicker>
-      <p
-        v-if="sectionTitle"
-        class="mt-2 truncate text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-text-inverse-body)]"
-      >
-        {{ sectionTitle }}
       </p>
-      <h1 class="gameplay-title mt-4 font-display font-semibold text-white">
+      <h1 class="gameplay-title mt-2 font-extrabold text-foreground">
         {{ t("roundSummary.yourRound") }}
       </h1>
     </div>
 
     <motion.div
       v-if="currentPlayerEntry"
-      class="mx-auto mt-8 w-full max-w-md rounded-[1.6rem] border border-white/80 bg-[linear-gradient(180deg,rgba(255,253,249,0.98),rgba(252,246,239,0.94))] px-5 py-6 text-center text-foreground shadow-[0_22px_52px_rgba(18,12,9,0.18)]"
+      class="panel mx-auto mt-6 w-full max-w-md text-center"
       role="status"
       aria-live="polite"
       v-bind="motionPreferences.enter(0, 10)"
     >
-      <p
-        class="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--text-muted)]"
-      >
+      <p class="font-bold text-[color:var(--text-muted)]">
         {{ t("roundSummary.pointsThisRound") }}
       </p>
-      <p class="metric-value mt-3 font-display font-semibold text-primary">
+      <p class="metric-value mt-2 font-extrabold text-primary">
         {{ currentPlayerEntry.pointsGained }}
       </p>
-      <div class="mt-7 grid grid-cols-2 divide-x divide-warm-border">
-        <div class="px-2">
-          <p
-            class="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--text-muted)]"
-          >
-            {{ t("roundSummary.score") }}
-          </p>
-          <p class="mt-2 text-3xl font-semibold">
-            {{ currentPlayerEntry.totalScore }}
-          </p>
-        </div>
-        <div class="px-2">
-          <p
-            class="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--text-muted)]"
-          >
-            {{ t("roundSummary.position") }}
-          </p>
-          <p class="mt-2 text-2xl font-semibold">
-            #{{ currentPlayerEntry.rank }}
-          </p>
-        </div>
-      </div>
+      <p class="mt-5 text-[1.15rem] font-extrabold text-foreground">
+        {{
+          t(
+            "questionPhase.yourScore",
+            { score: currentPlayerEntry.totalScore },
+            currentPlayerEntry.totalScore,
+          )
+        }}
+      </p>
+      <p class="text-[1.1rem]">
+        {{
+          t("questionPhase.yourPlace", {
+            rank: currentPlayerEntry.rank,
+            total: entries.length,
+          })
+        }}
+      </p>
     </motion.div>
 
-    <p
-      v-else
-      class="mx-auto mt-8 max-w-md rounded-[1.2rem] border border-white/12 bg-white/10 px-4 py-4 text-center text-sm text-[color:var(--color-text-inverse-body)]"
-      role="status"
-    >
+    <p v-else class="notice notice-info mx-auto mt-6 max-w-md" role="status">
       {{ t("roundSummary.awaitingScore") }}
     </p>
 

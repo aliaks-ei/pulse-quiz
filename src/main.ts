@@ -26,14 +26,11 @@ function syncDocumentTitle() {
       : `${title} ${translate("app.titleSeparator")} ${translate("app.name")}`
 }
 
-async function mountApp() {
-  await router.isReady()
-  watch(
-    () => [router.currentRoute.value.fullPath, currentAppLocale.value],
-    syncDocumentTitle,
-    { immediate: true },
-  )
-  app.mount("#app")
-}
-
-void mountApp()
+// Mount right away: the first route can wait on sign-in, and the shell shows a
+// spinner during that wait instead of an empty page.
+watch(
+  () => [router.currentRoute.value.fullPath, currentAppLocale.value],
+  syncDocumentTitle,
+  { immediate: true },
+)
+app.mount("#app")

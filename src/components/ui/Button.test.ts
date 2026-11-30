@@ -40,6 +40,6 @@ describe("Button", () => {
     })
     const cls = wrapper.get("button").classes().join(" ")
     expect(cls).toContain("bg-destructive")
-    expect(cls).toContain("h-12.5")
+    expect(cls).toContain("min-h-14")
   })
 })

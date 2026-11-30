@@ -1,7 +1,5 @@
 <template>
-  <p
-    class="text-chip font-semibold uppercase tracking-[0.28em] text-[color:var(--text-subtle)]"
-  >
+  <p class="text-base font-bold text-[color:var(--text-muted)]">
     <slot />
   </p>
 </template>

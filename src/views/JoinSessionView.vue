@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { DoorClosed, ImagePlus, RotateCcw, X } from "lucide-vue-next"
-import { motion } from "motion-v"
+import { ArrowLeft, ArrowRight, Camera, ImagePlus, X } from "lucide-vue-next"
 import { computed, onMounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
@@ -8,12 +7,9 @@ import { useRoute, useRouter } from "vue-router"
 import AvatarPicker from "@/components/avatars/AvatarPicker.vue"
 import AvatarPortrait from "@/components/avatars/AvatarPortrait.vue"
 import PageShell from "@/components/layout/PageShell.vue"
-import Badge from "@/components/ui/Badge.vue"
 import Button from "@/components/ui/Button.vue"
-import Kicker from "@/components/ui/Kicker.vue"
-import LanguageSwitcher from "@/components/ui/LanguageSwitcher.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
-import { useMotionPreferences } from "@/composables/useMotionPreferences"
+import StepProgress from "@/components/ui/StepProgress.vue"
 import { getCanonicalSessionRoute } from "@/lib/sessionHelpers"
 import {
   gameService,
@@ -37,8 +33,8 @@ const avatarInput = ref<HTMLInputElement | null>(null)
 const isUploadingAvatar = ref(false)
 const avatarUploadError = ref<string | null>(null)
 const uploadedAvatars = ref<UploadedAvatarAsset[]>([])
+const showUpload = ref(false)
 const { t } = useI18n()
-const motionPreferences = useMotionPreferences()
 
 const inviteCode = computed(() => route.params.inviteCode as string)
 const canAttemptJoin = computed(() => {
@@ -162,109 +158,150 @@ async function handleAvatarInput(event: Event) {
 </script>
 
 <template>
-  <PageShell
-    class="relative flex h-svh max-h-svh !w-full items-stretch justify-center overflow-hidden !px-0 py-0"
-  >
-    <div class="absolute right-5 top-5 z-30 sm:right-6 sm:top-6">
-      <LanguageSwitcher inverted />
-    </div>
+  <PageShell>
+    <div class="mx-auto max-w-[30rem]">
+      <div v-if="isLoadingInvite" aria-busy="true" class="grid gap-4">
+        <Skeleton width="10rem" height="1rem" />
+        <Skeleton width="80%" height="2.5rem" />
+        <Skeleton height="3.5rem" />
+        <Skeleton height="8rem" rounded="lg" />
+      </div>
 
-    <section
-      v-if="isLoadingInvite"
-      class="relative flex w-full max-w-[48rem] flex-col items-center overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(circle_at_50%_39%,rgba(122,205,255,0.28),transparent_30%),linear-gradient(180deg,rgba(46,35,31,0.96),rgba(35,28,25,0.96))] px-5 py-16 text-center text-white shadow-[0_30px_90px_rgba(18,12,9,0.28)] sm:px-8 md:py-20"
-      aria-busy="true"
-      aria-live="polite"
-    >
-      <Skeleton tone="dark" width="12.5rem" height="2.5rem" rounded="full" />
-      <Skeleton
-        tone="dark"
-        class="mt-20"
-        width="min(74vw,21rem)"
-        height="min(74vw,21rem)"
-        rounded="lg"
-      />
-      <Skeleton tone="dark" class="mt-9" width="8rem" height="0.75rem" />
-      <Skeleton
-        tone="dark"
-        class="mt-4"
-        width="min(82vw,37rem)"
-        height="4.9rem"
-        rounded="full"
-      />
-      <Skeleton
-        tone="dark"
-        class="mt-7"
-        width="min(82vw,37rem)"
-        height="4.9rem"
-        rounded="full"
-      />
-    </section>
-
-    <section
-      v-else-if="isInviteUnavailable"
-      class="relative flex min-h-[34rem] w-full max-w-[58rem] flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-white/10 bg-[radial-gradient(circle_at_50%_30%,rgba(122,205,255,0.14),transparent_32%),linear-gradient(180deg,rgba(49,37,33,0.96),rgba(34,27,24,0.96))] px-5 py-12 text-center text-[var(--color-text-inverse-strong)] shadow-[0_30px_90px_rgba(18,12,9,0.28)] sm:px-8 md:px-10"
-      aria-labelledby="invite-unavailable-title"
-    >
-      <motion.div
-        class="relative z-10 mx-auto flex w-full max-w-2xl flex-col items-center"
-        v-bind="motionPreferences.enter(0, 18)"
+      <section
+        v-else-if="isInviteUnavailable"
+        aria-labelledby="invite-unavailable-title"
       >
-        <Badge tone="accent">
-          {{ t("joinView.unavailableBadge") }}
-        </Badge>
-
-        <div
-          class="mt-12 flex aspect-square w-[min(16rem,68vw)] items-center justify-center rounded-full border border-white/12 bg-white/8 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_28px_70px_rgba(19,13,10,0.22)] backdrop-blur-md"
-        >
-          <DoorClosed
-            class="size-20 text-[color:var(--color-text-inverse-strong)] md:size-24"
-            stroke-width="1.35"
-            aria-hidden="true"
-          />
-        </div>
-
-        <Kicker class="mt-10 text-inverse-muted">
-          {{ t("joinView.inviteLabel", { code: inviteCode }) }}
-        </Kicker>
         <h1
           id="invite-unavailable-title"
-          class="app-title mt-4 max-w-[34rem] font-display font-semibold text-white"
+          class="app-title font-extrabold text-foreground"
         >
           {{ t("joinView.unavailableTitle") }}
         </h1>
-        <p class="mt-4 max-w-[30rem] text-sm leading-6 text-inverse-body">
-          {{ t("joinView.unavailableBody") }}
+        <p class="mt-3 text-[1.15rem]">
+          {{ t("joinView.unavailableBody", { code: inviteCode }) }}
         </p>
-
-        <div class="mt-10 flex flex-col gap-3 sm:flex-row">
-          <Button to="/join" size="lg">
-            <RotateCcw class="size-4" aria-hidden="true" />
+        <div class="mt-6 grid gap-3">
+          <Button to="/join" size="lg" block>
             {{ t("joinView.tryAnotherCode") }}
           </Button>
-          <Button to="/" size="lg" variant="secondary">
+          <Button to="/" size="lg" variant="secondary" block>
             {{ t("common.home") }}
           </Button>
         </div>
-      </motion.div>
-    </section>
+      </section>
 
-    <section
-      v-else
-      class="relative flex h-full w-full max-w-[46rem] flex-col overflow-hidden border border-white/10 bg-[radial-gradient(circle_at_50%_34%,rgba(122,205,255,0.34),transparent_26%),radial-gradient(circle_at_50%_72%,rgba(207,123,82,0.14),transparent_24%),linear-gradient(180deg,rgba(49,37,33,0.98),rgba(35,28,25,0.98))] text-[var(--color-text-inverse-strong)] shadow-[0_30px_90px_rgba(18,12,9,0.3)] sm:rounded-[2rem]"
-    >
-      <motion.div
-        class="relative z-10 flex h-full min-h-0 w-full flex-col items-stretch"
-        v-bind="motionPreferences.enter(0, 16)"
-      >
-        <div
-          class="flex min-h-0 w-full flex-1 items-end px-5 pt-[clamp(3.9rem,10svh,5.6rem)] sm:px-8"
+      <form v-else class="grid gap-6" @submit.prevent="joinSession">
+        <div>
+          <RouterLink to="/join" class="link-button">
+            <ArrowLeft class="size-5" aria-hidden="true" />
+            {{ t("common.back") }}
+          </RouterLink>
+          <div class="mt-3">
+            <StepProgress :current="2" :total="2" />
+          </div>
+          <h1 class="app-title mt-3 font-extrabold text-foreground">
+            {{ t("joinView.title") }}
+          </h1>
+          <p v-if="inviteSummary" class="mt-2 text-[color:var(--text-muted)]">
+            {{ t("joinView.joiningQuiz", { title: inviteSummary.title }) }}
+          </p>
+        </div>
+
+        <p
+          v-if="
+            inviteSummary &&
+            !inviteSummary.isJoinable &&
+            !playerStore.currentResume
+          "
+          class="notice notice-warn"
         >
-          <div class="w-full">
-            <AvatarPicker
-              v-model="playerStore.avatarKey"
-              @update:model-value="usePresetAvatar"
-            />
+          {{ t("joinView.newPlayersLocked") }}
+        </p>
 
+        <p
+          v-if="showResumeHint && playerStore.currentResume"
+          class="notice notice-ok"
+        >
+          {{
+            t("joinView.welcomeBackName", {
+              name: playerStore.currentResume.displayName,
+            })
+          }}
+        </p>
+
+        <div class="grid gap-1.5">
+          <label for="display-name" class="field-label">
+            {{ t("joinView.nameLabel") }}
+          </label>
+          <p id="display-name-hint" class="field-hint">
+            {{ t("joinView.nameHint") }}
+          </p>
+          <input
+            id="display-name"
+            v-model="playerStore.displayName"
+            type="text"
+            autocomplete="given-name"
+            maxlength="40"
+            aria-describedby="display-name-hint"
+            class="min-h-14 w-full rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.2rem] text-foreground outline-none focus:outline-3 focus:outline-offset-2 focus:outline-ring"
+          />
+        </div>
+
+        <fieldset class="grid gap-3">
+          <legend class="field-label mb-3">
+            {{ t("joinView.avatarTitle") }}
+          </legend>
+          <AvatarPicker
+            v-model="playerStore.avatarKey"
+            @update:model-value="usePresetAvatar"
+          />
+
+          <div
+            v-if="playerStore.avatarAssetId"
+            class="flex items-center gap-3 rounded-[0.85rem] border-2 border-warm-border bg-white p-3"
+          >
+            <img
+              v-if="playerStore.avatarPreviewUrl"
+              :src="playerStore.avatarPreviewUrl"
+              :alt="t('avatars.uploadedPreview')"
+              class="size-14 rounded-full object-cover"
+            />
+            <AvatarPortrait
+              v-else
+              :avatar-key="playerStore.avatarKey"
+              :avatar-asset-path="playerStore.avatarAssetPath"
+              size="sm"
+              class="shrink-0"
+            />
+            <p class="min-w-0 flex-1 font-bold">{{ t("avatars.uploaded") }}</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              @click="usePresetAvatar"
+            >
+              <X class="size-5" aria-hidden="true" />
+              {{ t("avatars.usePreset") }}
+            </Button>
+          </div>
+
+          <button
+            v-else-if="!showUpload"
+            type="button"
+            class="link-button justify-self-start"
+            @click="showUpload = true"
+          >
+            <Camera class="size-5" aria-hidden="true" />
+            {{ t("joinView.ownPhoto") }}
+          </button>
+
+          <div
+            v-if="showUpload && !playerStore.avatarAssetId"
+            class="grid gap-3 rounded-[0.85rem] border-2 border-warm-border bg-white p-4"
+          >
+            <p class="text-[color:var(--text-muted)]">
+              {{ t("avatars.uploadHint") }}
+            </p>
             <input
               ref="avatarInput"
               class="sr-only"
@@ -272,82 +309,29 @@ async function handleAvatarInput(event: Event) {
               accept="image/png,image/jpeg,image/webp"
               @change="handleAvatarInput"
             />
-            <div
-              class="mx-auto mt-5 flex w-full max-w-[25rem] items-center gap-3 rounded-[1.1rem] border border-white/14 bg-white/8 p-2.5 text-left backdrop-blur-sm"
+            <Button
+              type="button"
+              variant="secondary"
+              :loading="isUploadingAvatar"
+              @click="openAvatarPicker"
             >
-              <img
-                v-if="playerStore.avatarAssetId && playerStore.avatarPreviewUrl"
-                :src="playerStore.avatarPreviewUrl"
-                :alt="t('avatars.uploadedPreview')"
-                class="size-12 rounded-[0.8rem] object-cover"
+              <ImagePlus
+                v-if="!isUploadingAvatar"
+                class="size-5"
+                aria-hidden="true"
               />
-              <AvatarPortrait
-                v-else
-                :avatar-key="playerStore.avatarKey"
-                :avatar-asset-path="playerStore.avatarAssetPath"
-                size="sm"
-                class="shrink-0"
-              />
-              <div class="min-w-0 flex-1">
-                <p class="text-sm font-semibold text-white">
-                  {{
-                    playerStore.avatarAssetId
-                      ? t("avatars.uploaded")
-                      : t("avatars.uploadPrompt")
-                  }}
-                </p>
-                <p class="mt-0.5 text-xs leading-5 text-white/62">
-                  {{ t("avatars.uploadHint") }}
-                </p>
-              </div>
-              <Button
-                v-if="playerStore.avatarAssetId"
-                type="button"
-                size="sm"
-                variant="ghost"
-                class="!border-white/16 !text-white hover:!bg-white/10"
-                :aria-label="t('avatars.usePreset')"
-                @click="usePresetAvatar"
-              >
-                <X class="size-4" aria-hidden="true" />
-              </Button>
-              <Button
-                v-else
-                type="button"
-                size="sm"
-                variant="ghost"
-                class="!border-white/16 !text-white hover:!bg-white/10"
-                :disabled="isUploadingAvatar"
-                @click="openAvatarPicker"
-              >
-                <ImagePlus class="size-4" aria-hidden="true" />
-                {{
-                  isUploadingAvatar
-                    ? t("avatars.uploading")
-                    : t("avatars.upload")
-                }}
-              </Button>
-            </div>
-            <p
-              v-if="avatarUploadError"
-              role="alert"
-              class="mx-auto mt-2 max-w-[25rem] text-center text-xs text-[#ffd6d6]"
-            >
-              {{ avatarUploadError }}
-            </p>
-            <div
-              v-if="uploadedAvatars.length"
-              class="mx-auto mt-3 w-full max-w-[25rem]"
-            >
-              <p class="text-center text-xs font-medium text-white/60">
-                {{ t("avatars.savedUploads") }}
-              </p>
-              <div class="mt-2 flex flex-wrap justify-center gap-2">
+              {{
+                isUploadingAvatar ? t("avatars.uploading") : t("avatars.upload")
+              }}
+            </Button>
+            <div v-if="uploadedAvatars.length">
+              <p class="font-bold">{{ t("avatars.savedUploads") }}</p>
+              <div class="mt-2 flex flex-wrap gap-2">
                 <button
                   v-for="asset in uploadedAvatars"
                   :key="asset.id"
                   type="button"
-                  class="rounded-[1.1rem] outline-none ring-offset-2 ring-offset-[#2e231f] transition focus-visible:ring-2 focus-visible:ring-white/80"
+                  class="rounded-[1rem]"
                   :aria-label="t('avatars.selectSaved')"
                   @click="selectUploadedAvatar(asset)"
                 >
@@ -355,72 +339,37 @@ async function handleAvatarInput(event: Event) {
                     :avatar-key="playerStore.avatarKey"
                     :avatar-asset-path="asset.objectPath"
                     size="sm"
-                    :selected="playerStore.avatarAssetId === asset.id"
                   />
                 </button>
               </div>
             </div>
           </div>
-        </div>
+          <p v-if="avatarUploadError" role="alert" class="notice notice-error">
+            {{ avatarUploadError }}
+          </p>
+        </fieldset>
 
-        <form
-          class="mx-auto flex w-full max-w-[38rem] shrink-0 flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 sm:pb-[calc(1.75rem+env(safe-area-inset-bottom))]"
-          @submit.prevent="joinSession"
+        <p v-if="error" role="alert" class="notice notice-error">
+          {{ error }}
+        </p>
+
+        <Button
+          :loading="isJoining"
+          :disabled="!canAttemptJoin || isLoadingInvite"
+          size="lg"
+          block
+          type="submit"
         >
-          <label
-            for="display-name"
-            class="text-[0.72rem] font-semibold uppercase tracking-[0.28em] text-white/88 sm:text-[0.78rem]"
-          >
-            {{ t("joinView.nameLabel") }}
-          </label>
-          <input
-            id="display-name"
-            v-model="playerStore.displayName"
-            type="text"
-            autocomplete="name"
-            :placeholder="t('joinView.namePlaceholder')"
-            class="mt-2.5 h-14 w-full rounded-[1.25rem] border border-white/56 bg-[rgba(255,253,248,0.96)] px-5 text-[1.02rem] font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.76),0_18px_46px_rgba(6,8,10,0.22)] outline-none transition placeholder:text-[color:var(--text-subtle)] focus:border-[rgba(161,220,255,0.78)] focus:ring-4 focus:ring-[rgba(122,205,255,0.18)] sm:h-16 sm:px-6 sm:text-[1.12rem]"
-          />
-
-          <p
-            v-if="showResumeHint && playerStore.currentResume"
-            class="mt-4 text-sm font-semibold text-[rgba(255,224,204,0.94)]"
-          >
-            {{
-              t("joinView.welcomeBackName", {
-                name: playerStore.currentResume.displayName,
-              })
-            }}
-          </p>
-
-          <p v-if="error" role="alert" class="mt-4 text-sm text-[#ffd6d6]">
-            {{ error }}
-          </p>
-
-          <Button
-            class="mt-5 h-14 text-[1.02rem] sm:h-16 sm:text-[1.1rem]"
-            :disabled="!canAttemptJoin || isJoining || isLoadingInvite"
-            size="lg"
-            block
-            type="submit"
-          >
-            {{
-              isJoining
-                ? t("joinView.joining")
-                : playerStore.currentResume
-                  ? t("joinView.rejoinRoom")
-                  : t("joinView.joinRoom")
-            }}
-          </Button>
-
-          <p
-            v-if="inviteSummary && !inviteSummary.isJoinable"
-            class="mt-5 text-center text-sm leading-6 text-inverse-body"
-          >
-            {{ t("joinView.newPlayersLocked") }}
-          </p>
-        </form>
-      </motion.div>
-    </section>
+          {{
+            isJoining
+              ? t("joinView.joining")
+              : playerStore.currentResume
+                ? t("joinView.rejoinRoom")
+                : t("joinView.joinRoom")
+          }}
+          <ArrowRight v-if="!isJoining" class="size-5" aria-hidden="true" />
+        </Button>
+      </form>
+    </div>
   </PageShell>
 </template>

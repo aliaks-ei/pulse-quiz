@@ -14,6 +14,19 @@ import type { I18nMap } from "@/types/domain"
 type MessageSchema = typeof localeMessages.en
 const initialLocale = resolveInitialAppLocale()
 
+// Russian, Belarusian and Polish have three plural forms ("1 игрок",
+// "2 игрока", "5 игроков"). Messages list them as one | few | many.
+function slavicPlural(locale: string) {
+  const rules = new Intl.PluralRules(locale)
+  return (choice: number, choicesLength: number) => {
+    if (choicesLength < 3) return choice === 1 ? 0 : 1
+    const category = rules.select(Math.abs(choice))
+    if (category === "one") return 0
+    if (category === "few") return 1
+    return 2
+  }
+}
+
 export const currentAppLocale = ref<AppLocale>(initialLocale)
 
 export const i18n = createI18n({
@@ -22,6 +35,11 @@ export const i18n = createI18n({
   fallbackLocale: defaultAppLocale,
   globalInjection: true,
   messages: localeMessages as Record<AppLocale, MessageSchema>,
+  pluralRules: {
+    ru: slavicPlural("ru"),
+    be: slavicPlural("be"),
+    pl: slavicPlural("pl"),
+  },
 })
 
 function applyAppLocale(locale: AppLocale) {

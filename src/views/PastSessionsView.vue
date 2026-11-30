@@ -5,9 +5,9 @@ import { useI18n } from "vue-i18n"
 import PastSessionsListSkeleton from "@/components/pastSessions/PastSessionsListSkeleton.vue"
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue"
 import PageShell from "@/components/layout/PageShell.vue"
+import PageHeader from "@/components/layout/PageHeader.vue"
 import Badge from "@/components/ui/Badge.vue"
 import Button from "@/components/ui/Button.vue"
-import Kicker from "@/components/ui/Kicker.vue"
 import SurfacePanel from "@/components/ui/SurfacePanel.vue"
 import { localizedText } from "@/i18n"
 import { formatTimestamp, getCanonicalSessionRoute } from "@/lib/sessionHelpers"
@@ -89,30 +89,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageShell padded stack>
-    <div
-      class="family-stage p-[var(--space-surface-tablet)] md:p-[var(--space-surface-large)]"
-    >
-      <div class="relative flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <Kicker class="text-inverse-muted">
-            {{ t("pastSessionsView.kicker") }}
-          </Kicker>
-          <h1
-            class="app-title mt-4 max-w-3xl font-display font-semibold text-white"
-          >
-            {{ t("pastSessionsView.title") }}
-          </h1>
-          <p class="mt-4 max-w-2xl text-base leading-7 text-inverse-body">
-            {{ t("pastSessionsView.body") }}
-          </p>
-        </div>
-
-        <Button to="/library" variant="secondary">
-          {{ t("common.backToMyQuizzes") }}
-        </Button>
-      </div>
-    </div>
+  <PageShell stack>
+    <PageHeader
+      :title="t('pastSessionsView.title')"
+      :subtitle="t('pastSessionsView.body')"
+    />
 
     <PastSessionsListSkeleton v-if="isLoading && sessions.length === 0" />
 
@@ -124,7 +105,7 @@ onMounted(() => {
       <p class="text-lg font-semibold text-foreground">
         {{ t("pastSessionsView.emptyTitle") }}
       </p>
-      <p class="mt-2 max-w-xl text-sm leading-6 text-[color:var(--text-muted)]">
+      <p class="mt-2 max-w-xl text-[1.05rem] text-[color:var(--text-muted)]">
         {{ t("pastSessionsView.emptyBody") }}
       </p>
     </SurfacePanel>
