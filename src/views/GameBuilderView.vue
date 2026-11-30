@@ -56,7 +56,7 @@ const activeQuestionId = ref("")
 const questionHeading = ref<HTMLHeadingElement | null>(null)
 const questionPrompt = ref<HTMLElement | null>(null)
 const questionSettings = ref<HTMLDetailsElement | null>(null)
-const revealOpen = ref(false)
+const answerLetters = ["A", "B", "C", "D"]
 const activeQuestionNeedsWork = computed(() =>
   store.validationIssues.some(
     ({ questionId }) => questionId === activeQuestionId.value,
@@ -111,12 +111,6 @@ const nearbyQuestions = computed(() =>
     firstVisibleQuestion.value + visibleQuestionCount,
   ),
 )
-
-watch(activeQuestionId, () => {
-  revealOpen.value = Boolean(
-    activeQuestion.value?.revealText || activeQuestion.value?.revealMedia,
-  )
-})
 
 async function selectQuestion(id: string, focusId?: string) {
   activeQuestionId.value = id
@@ -249,6 +243,16 @@ const activeQuestionRevealText = computed({
       },
     }
   },
+})
+
+const revealPreview = computed(() => previewMedia("revealMedia"))
+const revealSummary = computed(() => {
+  const hasMedia = Boolean(revealPreview.value)
+  const hasNote = Boolean(activeQuestionRevealText.value.trim())
+  if (hasMedia && hasNote) return t("gameBuilderView.revealMediaAndNote")
+  if (hasMedia) return t("gameBuilderView.revealMediaAttached")
+  if (hasNote) return t("gameBuilderView.revealNoteAdded")
+  return t("gameBuilderView.revealOptional")
 })
 
 type LocaleStat = {
@@ -918,11 +922,12 @@ function updateQuestionPoints(event: Event) {
                 }}
               </h2>
               <span
-                class="rounded-md px-2.5 py-1 text-base font-bold"
+                class="text-sm font-bold"
+                role="status"
                 :class="
                   activeQuestionNeedsWork
-                    ? 'bg-warning-surface text-warning-text'
-                    : 'bg-success-surface text-success-text'
+                    ? 'text-warning-text'
+                    : 'text-success-text'
                 "
               >
                 {{
@@ -947,31 +952,47 @@ function updateQuestionPoints(event: Event) {
               </Button>
             </div>
 
-            <div ref="questionPrompt" class="grid gap-2">
-              <label for="question-prompt" class="field-label">
-                {{ t("gameBuilderView.questionLabel") }}
-              </label>
-              <Textarea
-                id="question-prompt"
-                v-model="activeQuestionPrompt"
-                :rows="2"
-                :placeholder="isPrimaryLocaleActive ? '' : fallbackPlaceholder"
-              />
+            <div
+              class="question-fields grid min-w-0 items-start gap-4"
+              :class="{
+                'question-fields-with-preview':
+                  previewMedia('media')?.publicUrl &&
+                  previewMedia('media')?.kind !== 'audio',
+              }"
+            >
+              <div ref="questionPrompt" class="grid min-w-0 gap-2">
+                <label for="question-prompt" class="field-label">
+                  {{ t("gameBuilderView.questionLabel") }}
+                </label>
+                <Textarea
+                  id="question-prompt"
+                  v-model="activeQuestionPrompt"
+                  :rows="2"
+                  :placeholder="
+                    isPrimaryLocaleActive
+                      ? t('gameBuilderView.questionPlaceholder')
+                      : fallbackPlaceholder
+                  "
+                />
+              </div>
               <QuestionMediaField
+                :key="activeQuestion.id"
+                :title="t('gameBuilderView.questionMediaTitle')"
                 :media="previewMedia('media')"
                 :has-media="Boolean(activeQuestion.media)"
                 :busy="mediaBusy(activeQuestion.id, 'media')"
                 :error="mediaErrorFor(activeQuestion.id, 'media')"
                 :add-label="t('gameBuilderView.addQuestionMedia')"
-                :replace-label="t('gameBuilderView.replaceQuestionMedia')"
-                :remove-label="t('gameBuilderView.removeQuestionMedia')"
                 :preview-alt="t('gameBuilderView.questionMediaPreviewAlt')"
                 @select="replaceMedia(activeQuestion.id, 'media', $event)"
                 @remove="removeMedia(activeQuestion.id, 'media')"
               />
             </div>
 
-            <fieldset class="min-w-0" aria-describedby="answers-hint">
+            <fieldset
+              class="question-answers min-w-0"
+              aria-describedby="answers-hint"
+            >
               <legend
                 id="answers-heading"
                 tabindex="-1"
@@ -979,80 +1000,84 @@ function updateQuestionPoints(event: Event) {
               >
                 {{ t("gameBuilderView.answersTitle") }}
               </legend>
-              <p id="answers-hint" class="field-hint mb-3">
-                {{ t("gameBuilderView.answersLegend") }}
-              </p>
-              <div class="grid gap-2">
+              <div class="answer-guide mb-2 grid items-end gap-2 text-sm">
+                <p id="answers-hint" class="field-hint">
+                  {{ t("gameBuilderView.answersLegend") }}
+                </p>
+                <span
+                  aria-hidden="true"
+                  class="text-center font-bold text-muted-foreground"
+                >
+                  {{ t("gameBuilderView.correctAnswer") }}
+                </span>
+              </div>
+              <div class="grid gap-1.5">
                 <div
                   v-for="(option, optionIndex) in activeQuestion.options"
                   :key="option.id"
-                  class="grid items-end gap-x-3 gap-y-1 rounded-[0.75rem] border-2 p-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)]"
+                  class="answer-row grid min-w-0 items-center gap-2 rounded-xl border py-1 pl-1.5"
                   :class="
                     activeQuestion.correctOptionId === option.id
-                      ? 'border-success bg-success-surface'
-                      : 'border-warm-border bg-white'
+                      ? 'border-success-line bg-success-surface'
+                      : 'border-transparent'
                   "
                 >
-                  <div class="grid min-w-0 gap-1">
-                    <label :for="`answer-${option.id}`" class="field-label">
+                  <label
+                    :for="`answer-${option.id}`"
+                    class="grid justify-items-center"
+                  >
+                    <span class="sr-only">
                       {{
                         t("gameBuilderView.answerLabel", {
-                          number: optionIndex + 1,
+                          number: answerLetters[optionIndex],
                         })
                       }}
-                    </label>
-                    <div class="flex min-w-0 items-center gap-2">
-                      <AnswerMark
-                        :index="optionIndex"
-                        class="w-13 shrink-0 justify-center text-[1.05rem]"
-                        aria-hidden="true"
-                      />
-                      <Input
-                        :id="`answer-${option.id}`"
-                        class="min-w-0"
-                        :model-value="optionText(option)"
-                        :placeholder="
-                          isPrimaryLocaleActive ? '' : fallbackPlaceholder
-                        "
-                        @update:model-value="updateOptionText(option, $event)"
-                      />
-                    </div>
+                    </span>
+                    <AnswerMark
+                      :index="optionIndex"
+                      class="min-h-[48px] w-full flex-col justify-center gap-1! px-1!"
+                      aria-hidden="true"
+                    />
+                  </label>
+                  <div
+                    class="answer-text grid min-w-0"
+                    :data-answer="optionText(option)"
+                  >
+                    <Textarea
+                      :id="`answer-${option.id}`"
+                      class="answer-textarea min-h-[48px] resize-none overflow-hidden px-2.5! py-2!"
+                      :rows="1"
+                      :model-value="optionText(option)"
+                      :placeholder="
+                        isPrimaryLocaleActive
+                          ? t('gameBuilderView.answerPlaceholder', {
+                              letter: answerLetters[optionIndex],
+                            })
+                          : fallbackPlaceholder
+                      "
+                      @update:model-value="
+                        updateOptionText(option, $event ?? '')
+                      "
+                    />
                   </div>
                   <label
-                    class="flex min-h-13 cursor-pointer items-center gap-2.5 rounded-[0.45rem] px-1 font-bold leading-tight focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring"
-                    :class="
-                      activeQuestion.correctOptionId === option.id
-                        ? 'text-success-text'
-                        : 'text-foreground'
-                    "
+                    class="grid min-h-[48px] cursor-pointer place-items-center rounded-md hover:bg-secondary has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-3 has-[:focus-visible]:outline-ring"
                   >
                     <input
                       :id="`correct-${option.id}`"
                       type="radio"
-                      class="size-6 shrink-0 accent-success"
+                      class="size-6 cursor-pointer accent-success focus-visible:outline-none"
                       :name="`correct-${activeQuestion.id}`"
                       :checked="activeQuestion.correctOptionId === option.id"
+                      :aria-label="
+                        t('gameBuilderView.markCorrect', {
+                          letter: answerLetters[optionIndex],
+                        })
+                      "
                       @change="
                         updateCorrectOption(activeQuestionIndex, option.id)
                       "
                     />
-                    <span>
-                      {{
-                        t(
-                          activeQuestion.correctOptionId === option.id
-                            ? "gameBuilderView.correctAnswer"
-                            : "gameBuilderView.markCorrect",
-                        )
-                      }}
-                      <span class="sr-only">
-                        —
-                        {{
-                          t("gameBuilderView.answerLabel", {
-                            number: optionIndex + 1,
-                          })
-                        }}
-                      </span>
-                    </span>
                   </label>
                 </div>
               </div>
@@ -1060,20 +1085,46 @@ function updateQuestionPoints(event: Event) {
 
             <details
               :key="activeQuestion.id"
-              :open="revealOpen"
-              class="group rounded-[0.85rem] border-2 border-warm-border bg-background px-3 sm:px-4"
+              class="group border-t border-warm-border"
             >
               <summary
-                class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-md py-2 text-[1.15rem] font-extrabold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+                class="flex min-h-[52px] cursor-pointer list-none items-center gap-2 rounded-md py-2 font-extrabold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
               >
-                {{ t("gameBuilderView.afterAnswer") }}
+                <span>{{ t("gameBuilderView.afterAnswer") }}</span>
+                <span
+                  class="ml-auto flex min-w-0 items-center gap-2 text-sm font-semibold leading-tight text-muted-foreground"
+                >
+                  <img
+                    v-if="
+                      revealPreview?.kind === 'image' && revealPreview.publicUrl
+                    "
+                    :src="revealPreview.publicUrl"
+                    alt=""
+                    loading="lazy"
+                    class="hidden h-8 w-6 shrink-0 rounded object-cover min-[360px]:block group-open:hidden"
+                  />
+                  {{ revealSummary }}
+                </span>
                 <ChevronDown
                   class="size-5 shrink-0 group-open:rotate-180"
                   aria-hidden="true"
                 />
               </summary>
-              <div class="grid gap-3 pb-2">
-                <div class="grid gap-1.5">
+              <div class="reveal-fields grid min-w-0 items-start gap-4 pt-2">
+                <QuestionMediaField
+                  :title="t('gameBuilderView.revealMediaTitle')"
+                  :media="revealPreview"
+                  :has-media="Boolean(activeQuestion.revealMedia)"
+                  :busy="mediaBusy(activeQuestion.id, 'revealMedia')"
+                  :error="mediaErrorFor(activeQuestion.id, 'revealMedia')"
+                  :add-label="t('gameBuilderView.addRevealMedia')"
+                  :preview-alt="t('gameBuilderView.revealMediaPreviewAlt')"
+                  @select="
+                    replaceMedia(activeQuestion.id, 'revealMedia', $event)
+                  "
+                  @remove="removeMedia(activeQuestion.id, 'revealMedia')"
+                />
+                <div class="grid min-w-0 gap-2">
                   <label for="reveal-text" class="field-label">
                     {{ t("gameBuilderView.answerNote") }}
                   </label>
@@ -1082,24 +1133,12 @@ function updateQuestionPoints(event: Event) {
                     v-model="activeQuestionRevealText"
                     :rows="2"
                     :placeholder="
-                      isPrimaryLocaleActive ? '' : fallbackPlaceholder
+                      isPrimaryLocaleActive
+                        ? t('gameBuilderView.revealNotePlaceholder')
+                        : fallbackPlaceholder
                     "
                   />
                 </div>
-                <QuestionMediaField
-                  :media="previewMedia('revealMedia')"
-                  :has-media="Boolean(activeQuestion.revealMedia)"
-                  :busy="mediaBusy(activeQuestion.id, 'revealMedia')"
-                  :error="mediaErrorFor(activeQuestion.id, 'revealMedia')"
-                  :add-label="t('gameBuilderView.addRevealMedia')"
-                  :replace-label="t('gameBuilderView.replaceRevealMedia')"
-                  :remove-label="t('gameBuilderView.removeRevealMedia')"
-                  :preview-alt="t('gameBuilderView.revealMediaPreviewAlt')"
-                  @select="
-                    replaceMedia(activeQuestion.id, 'revealMedia', $event)
-                  "
-                  @remove="removeMedia(activeQuestion.id, 'revealMedia')"
-                />
               </div>
             </details>
 
@@ -1167,6 +1206,17 @@ function updateQuestionPoints(event: Event) {
                     <ArrowDown class="size-5 shrink-0" aria-hidden="true" />
                     {{ t("gameBuilderView.moveDown") }}
                   </Button>
+                  <Button
+                    variant="ghost"
+                    class="!text-destructive"
+                    :disabled="
+                      store.questions.length <= 1 ||
+                      mediaBusy(activeQuestion.id)
+                    "
+                    @click="askToRemoveQuestion"
+                  >
+                    {{ t("common.removeQuestion") }}
+                  </Button>
                 </div>
               </div>
             </details>
@@ -1175,18 +1225,8 @@ function updateQuestionPoints(event: Event) {
               {{ storageWarning }}
             </p>
 
-            <footer class="flex flex-wrap items-start justify-between gap-2">
-              <Button
-                variant="ghost"
-                class="!text-destructive"
-                :disabled="
-                  store.questions.length <= 1 || mediaBusy(activeQuestion.id)
-                "
-                @click="askToRemoveQuestion"
-              >
-                {{ t("common.removeQuestion") }}
-              </Button>
-              <Button @click="addNextQuestion">
+            <footer class="flex justify-end">
+              <Button class="min-h-[48px]! px-3!" @click="addNextQuestion">
                 <Plus class="size-5 shrink-0" aria-hidden="true" />
                 {{ t("common.addQuestion") }}
               </Button>
@@ -1452,6 +1492,51 @@ function updateQuestionPoints(event: Event) {
 </template>
 
 <style scoped>
+.question-editor {
+  container-type: inline-size;
+}
+
+.question-answers {
+  --correct-width: 64px;
+}
+
+.answer-guide {
+  grid-template-columns: minmax(0, 1fr) var(--correct-width);
+}
+
+.answer-row {
+  grid-template-columns: 36px minmax(0, 1fr) var(--correct-width);
+}
+
+.answer-text::after,
+.answer-textarea {
+  grid-area: 1 / 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.answer-text::after {
+  content: attr(data-answer) " ";
+  visibility: hidden;
+  padding: calc(0.5rem + 2px) calc(0.625rem + 2px);
+}
+
+@container (min-width: 520px) {
+  .question-fields-with-preview {
+    grid-template-columns: minmax(0, 1fr) minmax(195px, 34%);
+  }
+
+  .reveal-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .answer-row {
+    grid-template-columns: 40px minmax(0, 1fr) var(--correct-width);
+  }
+}
+
 @media (min-width: 56rem) and (min-height: 44rem) {
   .question-panes {
     grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr);
