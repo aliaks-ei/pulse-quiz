@@ -32,12 +32,12 @@ describe("gameBuilder store - translations", () => {
 
     store.setDefaultAnswerRevealSeconds(0)
     expect(store.validationErrors).toContain(
-      "Set answer reveal time to 1-300 seconds.",
+      "Choose how long the answer stays on the TV: 1 to 300 seconds.",
     )
 
     store.setDefaultAnswerRevealSeconds(301)
     expect(store.validationErrors).toContain(
-      "Set answer reveal time to 1-300 seconds.",
+      "Choose how long the answer stays on the TV: 1 to 300 seconds.",
     )
   })
 

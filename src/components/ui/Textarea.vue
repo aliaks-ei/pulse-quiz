@@ -24,10 +24,8 @@ const textareaId = computed(() => props.id ?? useId())
 
 const classes = computed(() =>
   cn(
-    "flex w-full rounded-[1.1rem] border px-4 py-3.5 text-[0.96rem] outline-none transition focus:ring-2 focus:ring-primary/12",
-    props.tone === "warm"
-      ? "border-warm-border-strong bg-white/96 text-foreground placeholder:text-[color:var(--text-subtle)] focus:border-primary focus:bg-white"
-      : "border-warm-border-strong bg-white/94 text-foreground placeholder:text-[color:var(--text-subtle)] focus:border-primary/45 focus:bg-white",
+    "flex w-full rounded-[0.65rem] border-2 border-field bg-white px-4 py-3 text-[1.1rem] leading-snug text-foreground outline-none placeholder:text-[color:var(--text-muted)] focus:outline-3 focus:outline-offset-2 focus:outline-ring",
+    props.tone === "warm" && "",
   ),
 )
 </script>

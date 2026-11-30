@@ -3,6 +3,7 @@ import { computed } from "vue"
 import { RouterLink } from "vue-router"
 import type { RouteLocationRaw } from "vue-router"
 
+import Spinner from "@/components/ui/Spinner.vue"
 import { cn } from "@/lib/utils"
 
 defineOptions({ inheritAttrs: false })
@@ -13,7 +14,10 @@ const props = withDefaults(
     size?: "sm" | "md" | "lg"
     type?: "button" | "submit" | "reset"
     disabled?: boolean
+    /** Shows a spinner and blocks clicks while an action runs. */
+    loading?: boolean
     block?: boolean
+    /** Kept for existing callers; both tones now render the same. */
     tone?: "default" | "warm"
     to?: RouteLocationRaw
   }>(),
@@ -22,34 +26,30 @@ const props = withDefaults(
     size: "md",
     type: "button",
     disabled: false,
+    loading: false,
     block: false,
     tone: "default",
     to: undefined,
   },
 )
 
-const classes = computed(() => {
-  const isWarm = props.tone === "warm"
-  return cn(
-    "inline-flex max-w-full shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border font-semibold leading-none transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55",
+const classes = computed(() =>
+  cn(
+    "inline-flex max-w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[0.75rem] border-2 text-center font-bold leading-tight transition-colors duration-150 active:translate-y-px focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60",
     props.block && "w-full",
-    props.size === "sm" && "h-10 px-4 text-sm",
-    props.size === "md" && "h-11 px-5 text-sm",
-    props.size === "lg" && "h-12.5 px-6 text-[0.96rem]",
+    props.size === "sm" && "min-h-11 px-4 py-1.5 text-base",
+    props.size === "md" && "min-h-12 px-5 py-2 text-base",
+    props.size === "lg" && "min-h-14 px-6 py-2.5 text-[1.1rem]",
     props.variant === "primary" &&
-      "border-[rgba(207,123,82,0.42)] bg-[linear-gradient(180deg,#d78a62,#bf6f47)] text-white shadow-[0_14px_28px_rgba(142,82,49,0.2)] hover:-translate-y-0.5 hover:brightness-105",
+      "border-transparent bg-primary text-primary-foreground hover:bg-primary-hover",
     props.variant === "secondary" &&
-      (isWarm
-        ? "border-warm-border-strong bg-white/94 text-foreground shadow-[0_8px_18px_rgba(73,48,31,0.06)] hover:-translate-y-0.5 hover:border-[rgba(207,123,82,0.28)] hover:bg-white"
-        : "border-warm-border-strong bg-white/92 text-foreground shadow-[0_8px_18px_rgba(73,48,31,0.06)] hover:-translate-y-0.5 hover:border-[rgba(207,123,82,0.28)] hover:bg-white"),
+      "border-field bg-white text-foreground hover:bg-secondary",
     props.variant === "ghost" &&
-      (isWarm
-        ? "border-transparent bg-transparent text-[var(--color-warm-ink)] hover:border-warm-border hover:bg-white/72 hover:text-foreground"
-        : "border-transparent bg-transparent text-[color:var(--text-muted)] hover:border-warm-border hover:bg-white/72 hover:text-foreground"),
+      "border-transparent bg-transparent text-foreground hover:bg-secondary",
     props.variant === "danger" &&
-      "border-destructive/25 bg-destructive text-white shadow-[0_10px_22px_rgba(163,78,78,0.18)] hover:-translate-y-0.5 hover:brightness-105",
-  )
-})
+      "border-transparent bg-destructive text-white hover:bg-[#7f2020]",
+  ),
+)
 </script>
 
 <template>
@@ -59,10 +59,12 @@ const classes = computed(() => {
   <button
     v-else
     :type="type"
-    :disabled="disabled"
+    :disabled="disabled || loading"
+    :aria-busy="loading || undefined"
     :class="classes"
     v-bind="$attrs"
   >
+    <Spinner v-if="loading" size="sm" />
     <slot />
   </button>
 </template>

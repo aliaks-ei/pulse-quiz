@@ -19,17 +19,12 @@ const tooltip = computed(() =>
 </script>
 
 <template>
-  <label
-    class="flex flex-col gap-2 text-sm font-semibold text-inverse-body"
-    :title="tooltip"
-  >
-    <span
-      class="text-chip font-semibold uppercase tracking-[0.28em] text-inverse-muted"
-    >
+  <label class="flex flex-col gap-1.5" :title="tooltip">
+    <span class="field-label">
       {{ translate("builder.translations.primaryPicker") }}
     </span>
     <select
-      class="h-12 rounded-[1.35rem] border border-white/14 bg-white/94 px-4 text-sm text-foreground outline-none transition focus:border-primary focus:bg-white disabled:opacity-60"
+      class="min-h-13 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem] text-foreground disabled:opacity-60"
       :disabled="locked"
       :value="primaryLocale"
       @change="

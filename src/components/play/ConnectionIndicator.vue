@@ -46,9 +46,9 @@ const label = computed(() => t("connectionStatus.offline"))
       v-if="visible"
       role="status"
       aria-live="polite"
-      class="pointer-events-none fixed left-1/2 top-3 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-[rgba(20,14,11,0.86)] px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-white shadow-[0_8px_24px_rgba(0,0,0,0.32)] backdrop-blur sm:text-sm"
+      class="pointer-events-none fixed left-1/2 top-3 z-50 flex -translate-x-1/2 items-center gap-2 rounded-[0.65rem] bg-foreground px-4 py-2 text-base font-bold text-white shadow-[0_8px_24px_rgba(0,0,0,0.24)]"
     >
-      <WifiOff class="size-3.5" aria-hidden="true" />
+      <WifiOff class="size-5" aria-hidden="true" />
       <span>{{ label }}</span>
     </div>
   </transition>

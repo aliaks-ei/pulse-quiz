@@ -11,7 +11,6 @@ import { AnimatePresence, motion } from "motion-v"
 import { useI18n } from "vue-i18n"
 
 import Button from "@/components/ui/Button.vue"
-import Kicker from "@/components/ui/Kicker.vue"
 
 const { t } = useI18n()
 
@@ -105,7 +104,7 @@ onBeforeUnmount(() => {
     <AnimatePresence>
       <motion.div
         v-if="isOpen"
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(46,35,27,0.28)] px-4 backdrop-blur-sm"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(36,26,21,0.5)] px-4"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
@@ -117,24 +116,20 @@ onBeforeUnmount(() => {
         @keydown="onKeydown"
       >
         <motion.div
-          class="w-full max-w-lg rounded-[calc(var(--radius)+10px)] border border-warm-border bg-[linear-gradient(180deg,rgba(255,252,248,0.96),rgba(252,246,239,0.92))] p-[var(--space-surface-tablet)] text-card-foreground shadow-[var(--paper-shadow)] outline-none backdrop-blur-[10px] md:p-[var(--space-surface-large)]"
+          class="w-full max-w-lg rounded-[1.1rem] border-2 border-warm-border bg-white p-6 text-card-foreground shadow-[0_20px_50px_rgba(36,24,18,0.2)] outline-none"
           :initial="{ opacity: 0, y: 24, scale: 0.98 }"
           :animate="{ opacity: 1, y: 0, scale: 1 }"
           :exit="{ opacity: 0, y: 16, scale: 0.98 }"
           :transition="{ duration: 0.2, ease: 'easeOut' }"
         >
           <div ref="dialogPanel" tabindex="-1" class="outline-none">
-            <Kicker>{{ t("confirmDialog.kicker") }}</Kicker>
             <h2
               :id="titleId"
-              class="mt-3 font-display text-[1.9rem] font-semibold tracking-[-0.05em]"
+              class="text-[1.6rem] font-extrabold leading-tight"
             >
               {{ title }}
             </h2>
-            <p
-              :id="descId"
-              class="mt-3 text-sm leading-6 text-[color:var(--text-muted)]"
-            >
+            <p :id="descId" class="mt-3 text-[1.1rem]">
               {{ description }}
             </p>
 

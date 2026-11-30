@@ -5,7 +5,7 @@ import Skeleton from "@/components/ui/Skeleton.vue"
 import SurfacePanel from "@/components/ui/SurfacePanel.vue"
 
 const { t } = useI18n()
-const ROWS = 6
+const ROWS = 3
 </script>
 
 <template>

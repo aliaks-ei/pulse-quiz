@@ -4,8 +4,9 @@ import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 
 import PageShell from "@/components/layout/PageShell.vue"
+import PageHeader from "@/components/layout/PageHeader.vue"
+import Spinner from "@/components/ui/Spinner.vue"
 import Button from "@/components/ui/Button.vue"
-import Kicker from "@/components/ui/Kicker.vue"
 import { normalizeNextPath } from "@/lib/utils"
 import { useAuthStore } from "@/stores/auth"
 
@@ -43,34 +44,27 @@ async function finishSignIn() {
 </script>
 
 <template>
-  <PageShell
-    class="flex min-h-[calc(100svh-7rem)] max-w-[42rem] items-center py-8 md:py-10"
-  >
-    <section
-      class="family-stage w-full p-[var(--space-surface-tablet)] text-center md:p-[var(--space-surface-large)]"
-    >
-      <Kicker class="text-inverse-muted">
-        {{ t("authCallbackView.kicker") }}
-      </Kicker>
-      <h1 class="app-title mt-4 font-display font-semibold text-white">
-        {{
+  <PageShell>
+    <div class="mx-auto grid max-w-[36rem] gap-6">
+      <div v-if="!error" class="text-primary">
+        <Spinner size="lg" />
+      </div>
+      <PageHeader
+        :title="
           error
-            ? t("authCallbackView.errorTitle")
-            : t("authCallbackView.pendingTitle")
-        }}
-      </h1>
-      <p class="mt-4 text-sm leading-6 text-inverse-body">
-        {{ error ? error : t("authCallbackView.pendingBody") }}
-      </p>
-
-      <div class="mt-8 flex justify-center gap-3">
-        <Button v-if="error" :to="{ path: '/auth', query: { next: nextPath } }">
+            ? t('authCallbackView.errorTitle')
+            : t('authCallbackView.pendingTitle')
+        "
+        :subtitle="error ? error : t('authCallbackView.pendingBody')"
+      />
+      <div v-if="error" class="flex flex-wrap gap-3">
+        <Button size="lg" :to="{ path: '/auth', query: { next: nextPath } }">
           {{ t("common.backToSignIn") }}
         </Button>
-        <Button v-if="error" variant="secondary" @click="finishSignIn">
+        <Button size="lg" variant="secondary" @click="finishSignIn">
           {{ t("common.tryAgain") }}
         </Button>
       </div>
-    </section>
+    </div>
   </PageShell>
 </template>

@@ -263,13 +263,11 @@ async function playAgain() {
 </script>
 
 <template>
-  <div
-    class="h-[100svh] max-h-[100svh] overflow-hidden bg-[linear-gradient(180deg,rgba(79,58,49,0.96),rgba(62,45,38,0.96))]"
-  >
+  <div class="h-[100svh] max-h-[100svh] overflow-hidden bg-background">
     <SurfacePanel
       v-if="sessionStore.error"
       role="alert"
-      class="mx-auto mt-8 max-w-3xl text-sm text-destructive"
+      class="mx-auto mt-8 max-w-3xl text-destructive"
     >
       {{ sessionStore.error }}
     </SurfacePanel>

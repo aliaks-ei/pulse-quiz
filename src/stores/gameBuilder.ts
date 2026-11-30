@@ -8,6 +8,7 @@ import { gameService } from "@/services/gameService"
 import {
   DEFAULT_ANSWER_REVEAL_SECONDS,
   DEFAULT_QUESTION_POINTS,
+  DEFAULT_QUESTION_SECONDS,
   DEFAULT_SECTION_INTERMISSION_SECONDS,
   MAX_ANSWER_REVEAL_SECONDS,
   type I18nMap,
@@ -35,7 +36,7 @@ function createEmptyQuestion(
     position,
     prompt: "",
     promptI18n: {},
-    durationSeconds: 20,
+    durationSeconds: DEFAULT_QUESTION_SECONDS,
     points,
     correctOptionId: optionIds[0],
     media: null,
@@ -53,7 +54,9 @@ function createEmptyQuestion(
 function createEmptySection(position: number): GameSection {
   return {
     id: crypto.randomUUID(),
-    title: `Section ${position + 1}`,
+    title: translate("gameBuilderView.sectionPlaceholder", {
+      number: position + 1,
+    }),
     titleI18n: {},
     position,
     questionIds: [],

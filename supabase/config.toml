@@ -193,6 +193,17 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Sign-in emails carry a code as well as a link. The code works on any device,
+# so a host who reads email on a phone can still sign in on a laptop. New
+# accounts get the confirmation template, existing ones get magic_link.
+[auth.email.template.magic_link]
+subject = "Your Pulse Quiz sign-in code"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Your Pulse Quiz sign-in code"
+content_path = "./supabase/templates/confirmation.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

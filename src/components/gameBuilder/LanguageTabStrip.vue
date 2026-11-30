@@ -42,7 +42,7 @@ const bulkDisabled = computed(() => {
 
 <template>
   <div
-    class="flex flex-wrap items-center justify-between gap-3 rounded-[1.6rem] border border-warm-border-soft bg-white/74 p-3"
+    class="flex flex-wrap items-center justify-between gap-3 rounded-[0.85rem] border-2 border-warm-border bg-white p-3"
   >
     <div role="tablist" class="flex flex-wrap gap-2">
       <button
@@ -51,10 +51,10 @@ const bulkDisabled = computed(() => {
         type="button"
         role="tab"
         :aria-selected="option.code === activeLocale"
-        class="inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition"
+        class="inline-flex min-h-11 items-center gap-2 rounded-[0.65rem] border-2 px-4 py-2 text-base font-bold transition"
         :class="
           option.code === activeLocale
-            ? 'border-[rgba(207,123,82,0.38)] bg-primary text-white shadow-[0_12px_24px_rgba(158,83,48,0.18)]'
+            ? 'border-primary bg-primary text-white'
             : 'border-warm-border bg-white/86 text-foreground hover:-translate-y-0.5 hover:bg-white'
         "
         @click="emit('select', option.code)"
@@ -62,7 +62,7 @@ const bulkDisabled = computed(() => {
         <span>{{ option.shortLabel }}</span>
         <span
           v-if="option.code === primaryLocale"
-          class="rounded-full bg-white/20 px-2 py-0.5 text-[0.65rem] uppercase tracking-[0.14em]"
+          class="rounded-[0.4rem] bg-white/25 px-2 py-0.5 text-[0.85rem]"
         >
           {{ translate("builder.translations.primaryShort") }}
         </span>
@@ -73,7 +73,7 @@ const bulkDisabled = computed(() => {
     <div v-if="!isPrimary" class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="inline-flex min-h-10 items-center rounded-full border border-warm-border bg-white/90 px-4 py-2 text-sm font-semibold text-foreground transition hover:-translate-y-0.5 hover:bg-white disabled:pointer-events-none disabled:opacity-50"
+        class="inline-flex min-h-11 items-center rounded-[0.65rem] border-2 border-field bg-white/90 px-4 py-2 text-base font-bold text-foreground transition hover:-translate-y-0.5 hover:bg-white disabled:pointer-events-none disabled:opacity-50"
         :disabled="bulkDisabled"
         @click="emit('translate')"
       >
@@ -81,7 +81,7 @@ const bulkDisabled = computed(() => {
       </button>
       <button
         type="button"
-        class="inline-flex min-h-10 items-center rounded-full border border-warm-border bg-white/66 px-4 py-2 text-sm font-semibold text-[color:var(--warm-ink-soft)] transition hover:bg-white"
+        class="inline-flex min-h-11 items-center rounded-[0.65rem] border-2 border-field bg-white/66 px-4 py-2 text-base font-bold text-[color:var(--warm-ink-soft)] transition hover:bg-white"
         @click="emit('clear')"
       >
         {{ translate("builder.translations.clearLocale") }}

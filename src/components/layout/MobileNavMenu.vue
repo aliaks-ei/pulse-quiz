@@ -2,10 +2,10 @@
 import { useTimeoutFn } from "@vueuse/core"
 import { AnimatePresence, motion } from "motion-v"
 import { Menu, X } from "lucide-vue-next"
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     openLabel: string
     closeLabel: string
@@ -57,17 +57,11 @@ const { start: scheduleCloseCleanup, stop: stopCloseCleanup } = useTimeoutFn(
   { immediate: false },
 )
 
-const buttonClasses = computed(() =>
-  props.inverted
-    ? "inline-flex size-11 items-center justify-center rounded-[1.1rem] border border-white/12 bg-white/10 text-white transition hover:bg-white/14"
-    : "inline-flex size-11 items-center justify-center rounded-[1.1rem] border border-warm-border-strong bg-white/92 text-primary shadow-[0_8px_18px_rgba(58,38,28,0.06)] transition hover:-translate-y-0.5 hover:border-primary/28 hover:bg-white",
-)
+const buttonClasses =
+  "inline-flex min-h-11 items-center gap-2 rounded-[0.65rem] border-2 border-field bg-white px-3 text-base font-bold text-foreground transition hover:bg-secondary"
 
-const panelClasses = computed(() =>
-  props.inverted
-    ? "ml-auto flex h-full w-[min(24rem,calc(100vw-3.5rem))] flex-col border-l border-white/10 bg-[rgba(47,34,29,0.98)] text-white shadow-[-18px_0_45px_rgba(18,12,10,0.28)] backdrop-blur-xl"
-    : "ml-auto flex h-full w-[min(24rem,calc(100vw-3.5rem))] flex-col border-l border-warm-border-strong bg-[rgba(255,251,246,0.98)] text-foreground shadow-[-18px_0_45px_rgba(58,38,28,0.12)] backdrop-blur-xl",
-)
+const panelClasses =
+  "ml-auto flex h-full w-[min(24rem,calc(100vw-3rem))] flex-col border-l-2 border-warm-border bg-white text-foreground shadow-[-18px_0_45px_rgba(58,38,28,0.12)]"
 
 function toggleMenu() {
   isOpen.value = !isOpen.value
@@ -162,9 +156,9 @@ watch(isOpen, async (open) => {
       :aria-label="isOpen ? closeLabel : openLabel"
       @click="toggleMenu"
     >
-      <X v-if="isOpen" class="size-5" />
-      <Menu v-else class="size-5" />
-      <span class="sr-only">{{ isOpen ? closeLabel : openLabel }}</span>
+      <X v-if="isOpen" class="size-5" aria-hidden="true" />
+      <Menu v-else class="size-5" aria-hidden="true" />
+      <span>{{ titleLabel }}</span>
     </button>
 
     <Teleport to="body">
@@ -202,31 +196,18 @@ watch(isOpen, async (open) => {
                 class="flex h-full flex-col outline-none"
               >
                 <div
-                  class="flex items-center justify-between gap-3 border-b px-4 py-4"
-                  :class="inverted ? 'border-white/10' : 'border-warm-border'"
+                  class="flex items-center justify-between gap-3 border-b-2 border-warm-border px-4 py-4"
                 >
-                  <p
-                    class="text-[0.7rem] font-semibold uppercase tracking-[0.22em]"
-                    :class="
-                      props.inverted
-                        ? 'text-[color:var(--text-inverse-muted)]'
-                        : 'text-[color:var(--text-subtle)]'
-                    "
-                  >
+                  <p class="text-lg font-bold">
                     {{ titleLabel }}
                   </p>
                   <button
                     type="button"
-                    class="inline-flex size-10 items-center justify-center rounded-full border transition"
-                    :class="
-                      props.inverted
-                        ? 'border-white/12 bg-white/8 text-white hover:bg-white/12'
-                        : 'border-warm-border-strong bg-white/86 text-primary hover:bg-white'
-                    "
-                    :aria-label="closeLabel"
+                    class="inline-flex min-h-11 items-center gap-2 rounded-[0.65rem] border-2 border-field bg-white px-3 font-bold text-foreground transition hover:bg-secondary"
                     @click="closeMenu"
                   >
-                    <X class="size-4" />
+                    <X class="size-5" aria-hidden="true" />
+                    {{ closeLabel }}
                   </button>
                 </div>
 

@@ -2,63 +2,81 @@
 
 @theme {
   --font-sans:
-    "Manrope", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+    "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Helvetica Neue",
+    ui-sans-serif, system-ui, sans-serif;
   --font-display:
-    "Manrope", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+    "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Helvetica Neue",
+    ui-sans-serif, system-ui, sans-serif;
 
-  --color-background: #f7f1ea;
-  --color-foreground: #2d221c;
-  --color-card: rgba(255, 250, 244, 0.8);
-  --color-card-foreground: #2d221c;
-  --color-popover: #fdf8f2;
-  --color-popover-foreground: #2d221c;
-  --color-primary: #cf7b52;
+  /* Every text and control colour below meets 4.5:1 on white and on the page
+     background; the old #cf7b52 primary was 3.2:1 under white text. */
+  --color-background: #fbf6ef;
+  --color-foreground: #241a15;
+  --color-card: #ffffff;
+  --color-card-foreground: #241a15;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #241a15;
+  --color-primary: #a3461f;
+  --color-primary-hover: #86381a;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #ede2d6;
-  --color-secondary-foreground: #2d221c;
-  --color-muted: #ece2d7;
-  --color-muted-foreground: #7d6c60;
-  --color-accent: #f0d9c7;
-  --color-accent-foreground: #2d221c;
-  --color-destructive: #a34e4e;
-  --color-border: rgba(121, 94, 77, 0.12);
-  --color-input: rgba(255, 251, 246, 0.88);
-  --color-ring: rgba(207, 123, 82, 0.22);
-  --color-error: #9d4c4c;
-  --color-answer-amber: #cf7b52;
-  --color-answer-sage: #869983;
-  --color-answer-terracotta: #c98f72;
-  --color-answer-indigo: #6c635d;
-  --color-success-text: #51624f;
-  --color-score-track: rgba(131, 101, 79, 0.12);
+  --color-secondary: #f6e8dd;
+  --color-secondary-foreground: #241a15;
+  --color-muted: #efe6dc;
+  --color-muted-foreground: #5c4a3f;
+  --color-accent: #f6e8dd;
+  --color-accent-foreground: #241a15;
+  --color-destructive: #9e2a2a;
+  --color-border: #dccbb9;
+  --color-input: #ffffff;
+  --color-ring: #1d5fa6;
+  --color-error: #9e2a2a;
+  --color-success: #1e6b45;
+  --color-success-surface: #e4f3ea;
+  --color-success-line: #9ccbb0;
+  --color-danger-surface: #fbe9e6;
+  --color-warning-surface: #fff2dc;
+  --color-warning-text: #5a3a08;
+  --color-info-surface: #e8f0fa;
+  --color-info-text: #173d68;
 
-  --color-primary-8: rgba(207, 123, 82, 0.08);
-  --color-primary-12: rgba(207, 123, 82, 0.12);
-  --color-primary-16: rgba(207, 123, 82, 0.16);
+  /* Answer A to D: colour, letter and shape always travel together. */
+  --color-answer-a: #1d5fa6;
+  --color-answer-b: #b04a12;
+  --color-answer-c: #22735a;
+  --color-answer-d: #6d3c97;
 
-  --color-warm-border-soft: rgba(121, 94, 77, 0.1);
-  --color-warm-border: rgba(121, 94, 77, 0.12);
-  --color-warm-border-strong: rgba(121, 94, 77, 0.14);
-  --color-warm-ink: #7e6555;
-  --color-warm-ink-soft: #7d6c60;
+  --color-success-text: #174d33;
+  --color-score-track: #eadbcb;
 
-  --color-text-strong: #2d221c;
-  --color-text-body: #56463d;
-  --color-text-muted: #6d5b51;
-  --color-text-subtle: #837165;
+  --color-primary-8: rgba(163, 70, 31, 0.08);
+  --color-primary-12: rgba(163, 70, 31, 0.12);
+  --color-primary-16: rgba(163, 70, 31, 0.16);
+
+  /* Field and control borders are 3:1 against white (WCAG 1.4.11). */
+  --color-field: #8a7464;
+  --color-warm-border-soft: #e6d8c9;
+  --color-warm-border: #dccbb9;
+  --color-warm-border-strong: #c9b4a0;
+  --color-warm-ink: #5c4a3f;
+  --color-warm-ink-soft: #5c4a3f;
+
+  --color-text-strong: #241a15;
+  --color-text-body: #3d2f27;
+  --color-text-muted: #5c4a3f;
+  --color-text-subtle: #5c4a3f;
   --color-text-inverse-strong: #fffaf4;
   --color-text-inverse-body: #f3e5d6;
   --color-text-inverse-muted: #dbc7b7;
 
-  --radius: 1.35rem;
-  --radius-xs: 0.85rem;
-  --radius-sm: 1rem;
-  --radius-md: 1.3rem;
-  --radius-lg: 1.6rem;
-  --radius-xl: 2rem;
-  --radius-2xl: 2.35rem;
+  --radius: 1rem;
+  --radius-xs: 0.6rem;
+  --radius-sm: 0.75rem;
+  --radius-md: 0.85rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.1rem;
+  --radius-2xl: 1.25rem;
 
-  --text-chip: 0.68rem;
+  --text-chip: 0.85rem;
 }
 
 @utility text-inverse-body {
@@ -70,11 +88,10 @@
 }
 
 :root {
-  --paper-shadow: 0 28px 72px rgba(55, 37, 26, 0.12);
-  --paper-shadow-soft: 0 14px 34px rgba(55, 37, 26, 0.08);
-  --paper-shadow-strong: 0 26px 68px rgba(40, 26, 18, 0.18);
-  --paper-border: var(--color-warm-border-soft);
-  --paper-glow: rgba(207, 123, 82, 0.16);
+  --paper-shadow: 0 10px 30px rgba(55, 37, 26, 0.08);
+  --paper-shadow-soft: 0 6px 18px rgba(55, 37, 26, 0.06);
+  --paper-shadow-strong: 0 14px 36px rgba(40, 26, 18, 0.12);
+  --paper-border: var(--color-warm-border);
   --warm-ink-soft: var(--color-warm-ink-soft);
   --text-strong: var(--color-text-strong);
   --text-body: var(--color-text-body);
@@ -86,11 +103,11 @@
   --space-page-x-mobile: 1rem;
   --space-page-x-tablet: 1.5rem;
   --space-page-x-desktop: 2rem;
-  --space-section-mobile: 1.5rem;
-  --space-section-desktop: 2rem;
-  --space-surface-mobile: 1rem;
-  --space-surface-tablet: 1.25rem;
-  --space-surface-large: 1.5rem;
+  --space-section-mobile: 1.25rem;
+  --space-section-desktop: 1.75rem;
+  --space-surface-mobile: 1.1rem;
+  --space-surface-tablet: 1.4rem;
+  --space-surface-large: 1.75rem;
 }
 
 @layer base {
@@ -100,47 +117,18 @@
     border-color: var(--color-border);
   }
 
+  /* 1rem = 19px. Older players and hosts read every screen; the browser's
+     own text-size setting still scales this, because it is a percentage. */
   html {
     color-scheme: light;
     scrollbar-gutter: stable;
+    font-size: 118.75%;
   }
 
   body {
     @apply min-h-screen bg-background font-sans text-foreground antialiased;
-    background:
-      radial-gradient(
-        circle at 10% 12%,
-        rgba(232, 188, 156, 0.18),
-        transparent 22%
-      ),
-      radial-gradient(
-        circle at 88% 14%,
-        rgba(173, 162, 150, 0.08),
-        transparent 20%
-      ),
-      radial-gradient(
-        circle at 82% 84%,
-        rgba(207, 123, 82, 0.08),
-        transparent 20%
-      ),
-      linear-gradient(180deg, #fbf7f2 0%, #f6efe6 100%);
+    line-height: 1.5;
     overflow-x: hidden;
-  }
-
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: -2;
-    opacity: 0.18;
-    background-image: radial-gradient(
-      circle,
-      rgba(56, 42, 34, 0.14) 0.8px,
-      transparent 0.8px
-    );
-    background-size: 30px 30px;
-    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.42), transparent 92%);
   }
 
   a {
@@ -162,84 +150,137 @@
     cursor: pointer;
   }
 
+  :focus-visible {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 3px;
+  }
+
   ::selection {
-    background: rgba(207, 123, 82, 0.18);
-    color: #2d221c;
+    background: #f2c9b1;
+    color: #241a15;
+  }
+
+  input[type="radio"],
+  input[type="checkbox"] {
+    accent-color: var(--color-primary);
   }
 }
 
 @layer components {
+  /* Kept for the views that still reference it; it no longer draws dots. */
   .stage-grid {
-    background-image: radial-gradient(
-      circle,
-      rgba(255, 255, 255, 0.14) 1px,
-      transparent 1px
-    );
-    background-size: 38px 38px;
-    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4), transparent 88%);
+    display: none;
   }
 
   .family-stage {
-    @apply relative overflow-hidden rounded-[2rem] border;
-    border-color: rgba(255, 255, 255, 0.1);
-    background:
-      radial-gradient(
-        circle at top left,
-        rgba(255, 228, 206, 0.1),
-        transparent 28%
-      ),
-      radial-gradient(
-        circle at 85% 18%,
-        rgba(180, 191, 178, 0.08),
-        transparent 18%
-      ),
-      linear-gradient(180deg, rgba(70, 50, 42, 0.82), rgba(54, 40, 34, 0.72));
-    backdrop-filter: blur(12px);
-    box-shadow: var(--paper-shadow);
-    color: var(--color-text-inverse-strong);
+    @apply relative overflow-hidden rounded-[var(--radius-2xl)] border-2;
+    border-color: var(--color-warm-border);
+    background: #ffffff;
+    color: var(--color-text-strong);
   }
 
   .soft-pill {
-    @apply inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold;
+    @apply inline-flex items-center rounded-full border-2 px-4 py-2 text-sm font-bold;
     border-color: var(--color-warm-border);
-    background: rgba(255, 255, 255, 0.82);
+    background: #ffffff;
     color: var(--color-text-muted);
   }
 
   .score-row {
-    @apply relative overflow-hidden rounded-[var(--radius-md)] border px-4 py-3.5;
+    @apply relative overflow-hidden rounded-[var(--radius-md)] border-2 px-4 py-3.5;
     --score-fill: 0%;
-    border-color: var(--color-warm-border-soft);
+    border-color: var(--color-warm-border);
     background: linear-gradient(
       90deg,
-      rgba(207, 123, 82, 0.08) 0 var(--score-fill),
-      rgba(255, 250, 244, 0.9) var(--score-fill) 100%
+      rgba(163, 70, 31, 0.08) 0 var(--score-fill),
+      #ffffff var(--score-fill) 100%
     );
-    box-shadow: 0 8px 18px rgba(55, 37, 26, 0.06);
+  }
+
+  .surface-line {
+    border-bottom: 2px solid var(--color-warm-border-soft);
   }
 
   .app-title {
-    font-size: clamp(1.875rem, 4vw, 2.5rem);
-    line-height: 0.98;
-    letter-spacing: -0.05em;
+    font-size: clamp(1.75rem, 4vw, 2.4rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 
   .hero-title {
-    font-size: clamp(2.5rem, 7vw, 4.5rem);
-    line-height: 0.92;
-    letter-spacing: -0.065em;
+    font-size: clamp(2rem, 6vw, 3rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 
   .gameplay-title {
-    font-size: clamp(2rem, 5vw, 3rem);
-    line-height: 0.96;
-    letter-spacing: -0.055em;
+    font-size: clamp(1.75rem, 5vw, 2.6rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
 
   .metric-value {
-    font-size: clamp(2rem, 5vw, 3.5rem);
-    line-height: 0.95;
-    letter-spacing: -0.06em;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  /* A labelled box around a group of controls. */
+  .panel {
+    @apply rounded-[var(--radius-2xl)] border-2 bg-white p-5 md:p-6;
+    border-color: var(--color-warm-border);
+  }
+
+  .field-label {
+    @apply block text-[1.05rem] font-bold text-foreground;
+  }
+
+  .field-hint {
+    @apply text-[color:var(--text-muted)];
+  }
+
+  .notice {
+    @apply flex items-start gap-3 rounded-[var(--radius-lg)] px-4 py-3.5;
+  }
+  .notice-ok {
+    background: var(--color-success-surface);
+    color: var(--color-success-text);
+  }
+  .notice-warn {
+    background: var(--color-warning-surface);
+    color: var(--color-warning-text);
+  }
+  .notice-error {
+    background: var(--color-danger-surface);
+    color: #7a1f1f;
+  }
+  .notice-info {
+    background: var(--color-info-surface);
+    color: var(--color-info-text);
+  }
+
+  .link-button {
+    @apply inline-flex min-h-11 items-center gap-2 font-bold text-primary underline decoration-2 underline-offset-4 hover:text-[color:var(--color-primary-hover)];
+  }
+
+  /* Numbered list with large round numbers. */
+  .steps {
+    counter-reset: step;
+    @apply m-0 grid list-none gap-4 p-0;
+  }
+  .steps > li {
+    counter-increment: step;
+    @apply grid grid-cols-[2.3rem_1fr] items-start gap-3;
+  }
+  .steps > li::before {
+    content: counter(step);
+    @apply grid size-[2.3rem] place-items-center rounded-full bg-secondary font-bold text-primary;
+  }
+
+  .progress-track {
+    @apply h-2.5 overflow-hidden rounded-full bg-score-track;
   }
 }
 

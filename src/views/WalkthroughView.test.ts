@@ -92,6 +92,6 @@ describe("WalkthroughView", () => {
       .find((b) => b.text() === translate("walkthroughView.walkAsPlayer"))
     await playerBtn?.trigger("click")
 
-    expect(playerBtn?.classes().join(" ")).toContain("bg-white")
+    expect(playerBtn?.classes().join(" ")).toContain("bg-foreground")
   })
 })

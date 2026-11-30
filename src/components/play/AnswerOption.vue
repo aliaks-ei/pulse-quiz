@@ -2,12 +2,15 @@
 import { motion } from "motion-v"
 import { computed } from "vue"
 
+import AnswerMark from "@/components/play/AnswerMark.vue"
 import { cn } from "@/lib/utils"
 
 const props = withDefaults(
   defineProps<{
     state?: "default" | "muted" | "selected" | "success" | "danger"
     presentation?: "default" | "host"
+    /** 0 to 3 for answers A to D. */
+    index?: number | null
     disabled?: boolean
     interactive?: boolean
     motionProps?: Record<string, unknown>
@@ -15,29 +18,39 @@ const props = withDefaults(
   {
     state: "default",
     presentation: "default",
+    index: null,
     disabled: false,
     interactive: false,
     motionProps: undefined,
   },
 )
 
+const COLORS = ["bg-answer-a", "bg-answer-b", "bg-answer-c", "bg-answer-d"]
+const isColored = computed(
+  () =>
+    props.index != null &&
+    (props.state === "default" || props.state === "selected"),
+)
+
 const classes = computed(() =>
   cn(
-    "relative min-h-0 rounded-[1.25rem] border px-4 py-4 text-left transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[#49362f]",
-    "border-white/12 bg-[rgba(255,251,246,0.94)] text-[color:var(--text-strong)] shadow-[0_10px_24px_rgba(28,19,15,0.08)]",
+    "relative flex w-full min-h-16 items-center gap-3 rounded-[0.85rem] border-2 px-3.5 py-2.5 text-left text-[1.1rem] font-bold leading-snug transition-colors focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-default",
     props.presentation === "host" &&
-      "flex min-h-[clamp(3rem,6.4vh,3.4rem)] items-center justify-center rounded-full border-white/16 bg-[rgba(255,252,247,0.97)] px-[clamp(1rem,2vw,1.6rem)] py-[clamp(0.6rem,1.1vh,0.75rem)] text-center shadow-[0_10px_22px_rgba(20,14,11,0.11)]",
-    props.interactive &&
-      "hover:-translate-y-px hover:border-primary/22 hover:bg-white/98",
-    props.state === "muted" &&
-      "border-warm-border-soft bg-[rgba(250,245,239,0.88)] text-[color:var(--text-muted)] shadow-none",
+      "min-h-[4.5rem] text-[clamp(1.15rem,1.9vw,1.9rem)]",
+    isColored.value
+      ? cn("border-transparent text-white", COLORS[props.index ?? 0])
+      : "border-warm-border bg-white text-foreground",
+    props.index == null &&
+      props.state === "default" &&
+      "border-warm-border bg-white text-foreground",
+    props.interactive && isColored.value && "hover:brightness-110",
+    props.state === "muted" && "text-[color:var(--text-muted)]",
     props.state === "selected" &&
-      "border-primary/70 bg-[linear-gradient(135deg,rgba(255,244,233,0.99)_0%,rgba(242,203,179,0.99)_100%)] text-[color:var(--text-strong)] shadow-[0_18px_38px_rgba(207,123,82,0.28),inset_0_1px_0_rgba(255,255,255,0.86)] ring-2 ring-primary/32",
+      "outline-4 outline-offset-3 outline-foreground",
     props.state === "success" &&
-      "border-[rgba(94,122,88,0.34)] bg-[rgba(234,243,232,0.98)] text-[#455643]",
+      "border-success bg-success-surface text-success-text",
     props.state === "danger" &&
-      "border-[rgba(163,78,78,0.28)] bg-[rgba(252,239,239,0.98)] text-[#7d4242]",
-    props.disabled && "disabled:cursor-not-allowed",
+      "border-destructive bg-danger-surface text-[#7a1f1f]",
   ),
 )
 
@@ -51,6 +64,14 @@ const isDisabled = computed(() => props.disabled || !props.interactive)
     :class="classes"
     v-bind="motionProps"
   >
-    <slot />
+    <AnswerMark
+      v-if="index != null"
+      :index="index"
+      :tone="isColored ? 'onColor' : 'solid'"
+    />
+    <span class="min-w-0 flex-1 break-words">
+      <slot />
+    </span>
+    <slot name="badge" />
   </motion.button>
 </template>
