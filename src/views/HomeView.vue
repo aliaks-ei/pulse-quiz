@@ -33,7 +33,7 @@ const hostCta = computed(() =>
       </p>
 
       <div class="mt-8 grid gap-4 md:grid-cols-2 md:gap-6">
-        <section class="panel grid content-start gap-3">
+        <section class="panel grid grid-rows-[auto_auto_1fr_auto] gap-3">
           <span
             class="grid size-16 place-items-center rounded-[1rem] bg-secondary text-primary"
             aria-hidden="true"
@@ -50,7 +50,7 @@ const hostCta = computed(() =>
           </Button>
         </section>
 
-        <section class="panel grid content-start gap-3">
+        <section class="panel grid grid-rows-[auto_auto_1fr_auto] gap-3">
           <span
             class="grid size-16 place-items-center rounded-[1rem] bg-secondary text-primary"
             aria-hidden="true"
@@ -70,12 +70,6 @@ const hostCta = computed(() =>
           >
             {{ hostCta.label }}
           </Button>
-          <p
-            v-if="!authStore.isHostAuthenticated"
-            class="text-[color:var(--text-muted)]"
-          >
-            {{ t("homeView.hostNote") }}
-          </p>
         </section>
       </div>
 
@@ -83,24 +77,30 @@ const hostCta = computed(() =>
         <h2 class="text-[1.4rem] font-extrabold text-foreground">
           {{ t("homeView.howTitle") }}
         </h2>
-        <ol class="steps mt-4 md:grid-cols-3">
+        <ol class="steps mt-4 lg:grid-cols-3">
           <li>
-            <p>
-              <b class="text-foreground">{{ t("homeView.step1Title") }}</b>
-              {{ t("homeView.step1Body") }}
-            </p>
+            <div>
+              <h3 class="text-lg font-extrabold text-foreground">
+                {{ t("homeView.step1Title") }}
+              </h3>
+              <p class="mt-1">{{ t("homeView.step1Body") }}</p>
+            </div>
           </li>
           <li>
-            <p>
-              <b class="text-foreground">{{ t("homeView.step2Title") }}</b>
-              {{ t("homeView.step2Body") }}
-            </p>
+            <div>
+              <h3 class="text-lg font-extrabold text-foreground">
+                {{ t("homeView.step2Title") }}
+              </h3>
+              <p class="mt-1">{{ t("homeView.step2Body") }}</p>
+            </div>
           </li>
           <li>
-            <p>
-              <b class="text-foreground">{{ t("homeView.step3Title") }}</b>
-              {{ t("homeView.step3Body") }}
-            </p>
+            <div>
+              <h3 class="text-lg font-extrabold text-foreground">
+                {{ t("homeView.step3Title") }}
+              </h3>
+              <p class="mt-1">{{ t("homeView.step3Body") }}</p>
+            </div>
           </li>
         </ol>
       </section>

@@ -65,6 +65,8 @@ export const beManagementMessages = {
     badge: "Квіз",
     body: "Пачніце гульню, змяніце пытанні або паспрабуйце квіз самастойна.",
     questions: "Пытанні",
+    questionsHint: "Выберыце пытанне, каб убачыць адказы.",
+    noQuestions: "Дадайце пытанне, перш чым пачаць гульню.",
     updated: "Зменены",
     defaultQuestionPoints: "Ачкі за правільны адказ",
     room: "Гульня",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onMounted, ref, watch } from "vue"
 import {
   ArrowDown,
   ArrowLeft,
@@ -37,16 +37,11 @@ import { useGameBuilderStore } from "@/stores/gameBuilder"
 import {
   MAX_ANSWER_REVEAL_SECONDS,
   MAX_QUESTION_POINTS,
-  MAX_SECTION_INTERMISSION_SECONDS,
   MIN_ANSWER_REVEAL_SECONDS,
   MIN_QUESTION_POINTS,
-  MIN_SECTION_INTERMISSION_SECONDS,
-  type GameSection,
   type LocalizedText,
   type QuestionMedia,
   type QuestionOption,
-  type QuizQuestion,
-  type SectionIntermissionMode,
 } from "@/types/domain"
 
 const store = useGameBuilderStore()
@@ -57,6 +52,9 @@ const loadError = ref<string | null>(null)
 const uploadError = ref<string | null>(null)
 const storageUsage = ref<{ usedBytes: number; limitBytes: number } | null>(null)
 const activeQuestionId = ref("")
+const questionList = ref<HTMLOListElement | null>(null)
+const questionHeading = ref<HTMLHeadingElement | null>(null)
+const questionPrompt = ref<HTMLElement | null>(null)
 const translationModalOpen = ref(false)
 const translationDisplayTotal = ref(0)
 const translationItems = ref<Array<{ id: string; text: string }>>([])
@@ -75,30 +73,51 @@ const step = ref<1 | 2 | 3>(1)
 // and the host can always press "Show the answer" sooner.
 const TIME_CHOICES = [30, 45, 60, 300] as const
 const RECOMMENDED_SECONDS = 45
-const sectionQuestions = computed(() => {
-  const byId = new Map(
-    store.questions.map((question) => [question.id, question]),
-  )
-
-  return new Map(
-    store.sections.map((section) => [
-      section.id,
-      section.questionIds
-        .map((questionId) => byId.get(questionId))
-        .filter((question): question is QuizQuestion => question != null),
-    ]),
-  )
-})
 const activeQuestionIndex = computed(() =>
-  store.questions.findIndex(
-    (question) => question.id === activeQuestionId.value,
+  Math.max(
+    0,
+    store.questions.findIndex(
+      (question) => question.id === activeQuestionId.value,
+    ),
   ),
 )
-const activeQuestion = computed(() => {
-  const fallback = store.questions[0] ?? null
-  if (activeQuestionIndex.value === -1) return fallback
-  return store.questions[activeQuestionIndex.value] ?? fallback
-})
+const activeQuestion = computed(
+  () => store.questions[activeQuestionIndex.value] ?? null,
+)
+watch(
+  [activeQuestionId, activeQuestionIndex, step],
+  () => {
+    const list = questionList.value
+    const current = list?.querySelector('[aria-current="step"]')
+    if (!list || !current || !list.clientHeight) return
+
+    const listBounds = list.getBoundingClientRect()
+    const rowBounds = current.getBoundingClientRect()
+    if (rowBounds.top < listBounds.top) {
+      list.scrollTop += rowBounds.top - listBounds.top
+    } else if (rowBounds.bottom > listBounds.bottom) {
+      list.scrollTop += rowBounds.bottom - listBounds.bottom
+    }
+  },
+  { flush: "post" },
+)
+
+async function selectQuestion(id: string, focusHeading = false) {
+  activeQuestionId.value = id
+  await nextTick()
+  const heading = questionHeading.value
+  if (!heading) return
+
+  const editorTop = heading.getBoundingClientRect().top
+  const promptBottom =
+    questionPrompt.value?.getBoundingClientRect().bottom ?? editorTop
+  const offset = parseFloat(getComputedStyle(heading).scrollMarginTop)
+  if (editorTop < offset || promptBottom > window.innerHeight) {
+    heading.scrollIntoView({ block: "start" })
+  }
+  if (focusHeading) heading.focus({ preventScroll: true })
+}
+
 const isPrimaryLocaleActive = computed(
   () => store.activeLocale === store.primaryLocale,
 )
@@ -230,14 +249,6 @@ const localeStats = computed(() => {
   }
 
   consider("game:title", store.title, (locale) => store.titleI18n[locale])
-
-  for (const section of store.sections) {
-    consider(
-      `section:${section.id}:title`,
-      section.title,
-      (locale) => section.titleI18n[locale],
-    )
-  }
 
   for (const question of store.questions) {
     consider(
@@ -477,26 +488,6 @@ function updateCorrectOption(questionIndex: number, optionId: string) {
   store.questions[questionIndex].correctOptionId = optionId
 }
 
-function sectionTitle(section: GameSection) {
-  if (isPrimaryLocaleActive.value) return section.title
-  return section.titleI18n[store.activeLocale]?.text ?? ""
-}
-
-function updateSectionTitle(section: GameSection, value: string) {
-  if (isPrimaryLocaleActive.value) {
-    section.title = value
-    return
-  }
-
-  section.titleI18n = {
-    ...section.titleI18n,
-    [store.activeLocale]: {
-      text: value,
-      sourceHash: section.titleI18n[store.activeLocale]?.sourceHash ?? "",
-    },
-  }
-}
-
 function optionText(option: QuestionOption) {
   if (isPrimaryLocaleActive.value) return option.text
   return option.textI18n[store.activeLocale]?.text ?? ""
@@ -546,24 +537,9 @@ function previewMedia(questionIndex: number, field: "media" | "revealMedia") {
   return localPreviews.value[question.id]?.[field] ?? question[field]
 }
 
-function addQuestionToSection(sectionId: string) {
-  store.addQuestion(sectionId)
-  activeQuestionId.value =
-    store.sections
-      .find((section) => section.id === sectionId)
-      ?.questionIds.at(-1) ??
-    store.questions.at(-1)?.id ??
-    ""
-}
-
 function updateDefaultQuestionPoints(event: Event) {
   const target = event.target as HTMLInputElement
   store.setDefaultQuestionPoints(Number(target.value))
-}
-
-function updateDefaultSectionIntermission(event: Event) {
-  const target = event.target as HTMLInputElement
-  store.setDefaultSectionIntermissionSeconds(Number(target.value))
 }
 
 function updateDefaultAnswerReveal(event: Event) {
@@ -576,43 +552,13 @@ function updateManualQuestionAdvance(event: Event) {
   store.setManualQuestionAdvance(target.checked)
 }
 
-function updateSectionIntermissionMode(sectionId: string, event: Event) {
-  const target = event.target as HTMLSelectElement
-  const mode = target.value as SectionIntermissionMode
-  const section = store.sections.find((entry) => entry.id === sectionId)
-  const fallbackSeconds =
-    section?.intermissionSeconds ?? store.defaultSectionIntermissionSeconds
-  store.setSectionIntermission(
-    sectionId,
-    mode,
-    mode === "timer" ? fallbackSeconds : null,
-  )
-}
-
-function updateSectionIntermissionSeconds(sectionId: string, event: Event) {
-  const target = event.target as HTMLInputElement
-  store.setSectionIntermission(sectionId, "timer", Number(target.value))
-}
-
-function moveSection(sectionId: string, direction: -1 | 1) {
-  store.moveSection(sectionId, direction)
-}
-
-function removeSection(sectionId: string) {
-  if (activeQuestion.value?.sectionId === sectionId) {
-    const fallbackQuestionId = store.sections
-      .filter((section) => section.id !== sectionId)
-      .flatMap((section) => section.questionIds)[0]
-
-    activeQuestionId.value = fallbackQuestionId ?? ""
-  }
-
-  store.removeSection(sectionId)
-}
-
 function removeActiveQuestion() {
   if (!activeQuestion.value) return
+  const nextQuestion =
+    store.questions[activeQuestionIndex.value + 1] ??
+    store.questions[activeQuestionIndex.value - 1]
   store.removeQuestion(activeQuestion.value.id)
+  void selectQuestion(nextQuestion?.id ?? store.questions[0]?.id ?? "", true)
 }
 
 async function onSave() {
@@ -624,16 +570,6 @@ async function onSave() {
   await router.push(`/games/${gameId}`)
 }
 
-const orderedQuestions = computed(() =>
-  store.sections.flatMap(
-    (section) => sectionQuestions.value.get(section.id) ?? [],
-  ),
-)
-const activeOrderIndex = computed(() =>
-  orderedQuestions.value.findIndex(
-    (question) => question.id === activeQuestion.value?.id,
-  ),
-)
 const commonDuration = computed(() => {
   const durations = new Set(
     store.questions.map((question) => question.durationSeconds),
@@ -646,40 +582,16 @@ function setAllDurations(seconds: number) {
 }
 
 function addNextQuestion() {
-  const sectionId =
-    activeQuestion.value?.sectionId ?? store.sections.at(-1)?.id ?? ""
-  if (!sectionId) return
   const duration = commonDuration.value
-  addQuestionToSection(sectionId)
-  // A new question takes the time the host already chose for the others.
-  if (duration && activeQuestion.value) {
+  void selectQuestion(store.addQuestion(), true)
+  if (duration !== null && activeQuestion.value) {
     activeQuestion.value.durationSeconds = duration
   }
 }
 
 function moveActiveQuestion(direction: -1 | 1) {
-  const question = activeQuestion.value
-  if (!question) return
-  const section = store.sections.find(
-    (entry) => entry.id === question.sectionId,
-  )
-  if (!section) return
-  const index = section.questionIds.indexOf(question.id)
-  const target = index + direction
-  if (target < 0 || target >= section.questionIds.length) return
-  store.moveQuestion(
-    question.id,
-    section.id,
-    target > index ? target + 1 : target,
-  )
-}
-
-function moveActiveQuestionToSection(event: Event) {
-  const question = activeQuestion.value
-  const sectionId = (event.target as HTMLSelectElement).value
-  const section = store.sections.find((entry) => entry.id === sectionId)
-  if (!question || !section) return
-  store.moveQuestion(question.id, section.id, section.questionIds.length)
+  if (!activeQuestion.value) return
+  store.moveQuestion(activeQuestion.value.id, direction)
 }
 
 function updateQuestionDuration(event: Event) {
@@ -696,15 +608,17 @@ function updateQuestionPoints(event: Event) {
 </script>
 
 <template>
-  <PageShell>
+  <PageShell class="max-w-host">
     <div
       v-if="isLoadingGame"
-      class="mx-auto grid max-w-[60rem] gap-5"
+      class="grid gap-5"
       role="status"
       :aria-label="t('common.loading')"
     >
       <Skeleton width="16rem" height="1.25rem" />
-      <div class="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
+      <div
+        class="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[minmax(15rem,1fr)_minmax(0,3fr)] xl:gap-8"
+      >
         <div class="hidden gap-2 md:grid">
           <Skeleton v-for="index in 5" :key="index" height="2.75rem" />
         </div>
@@ -723,15 +637,11 @@ function updateQuestionPoints(event: Event) {
       </div>
     </div>
 
-    <p
-      v-else-if="loadError"
-      role="alert"
-      class="notice notice-error mx-auto max-w-[60rem]"
-    >
+    <p v-else-if="loadError" role="alert" class="notice notice-error">
       {{ loadError }}
     </p>
 
-    <div v-else class="mx-auto max-w-[60rem]">
+    <div v-else>
       <StepProgress
         :current="step"
         :total="3"
@@ -761,7 +671,10 @@ function updateQuestionPoints(event: Event) {
       </p>
 
       <!-- Step 1: name -->
-      <section v-if="step === 1" class="mt-4 grid max-w-[36rem] gap-5">
+      <section
+        v-if="step === 1"
+        class="mt-4 grid max-w-[36rem] gap-5 xl:max-w-[44rem]"
+      >
         <h1 class="app-title font-extrabold text-foreground">
           {{
             isEditing
@@ -818,23 +731,23 @@ function updateQuestionPoints(event: Event) {
       <!-- Step 2: one question at a time -->
       <section
         v-else-if="step === 2"
-        class="mt-4 grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)] md:items-start"
+        class="mt-4 grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[minmax(15rem,1fr)_minmax(0,3fr)] xl:gap-8 md:items-start"
       >
         <nav
-          class="hidden md:block"
+          class="sticky top-[calc(var(--app-header-height)+1rem)] hidden max-h-[max(11rem,calc(100dvh-var(--app-header-height)-2rem))] flex-col rounded-xl border-2 border-warm-border bg-white p-2 md:flex"
           :aria-label="t('gameBuilderView.questions')"
         >
-          <p class="px-2 pb-2 font-extrabold text-foreground">
+          <p class="shrink-0 px-2 pb-2 font-extrabold text-foreground">
             {{ t("gameBuilderView.yourQuestions") }}
           </p>
-          <ol class="grid gap-1">
-            <li
-              v-for="(question, index) in orderedQuestions"
-              :key="question.id"
-            >
+          <ol
+            ref="questionList"
+            class="grid min-h-0 gap-1 overflow-y-auto p-1 [scrollbar-gutter:stable]"
+          >
+            <li v-for="(question, index) in store.questions" :key="question.id">
               <button
                 type="button"
-                class="flex w-full items-baseline gap-2 rounded-[0.6rem] px-2 py-2 text-left font-bold leading-snug"
+                class="flex min-h-12 w-full items-center gap-2 rounded-[0.6rem] px-2 py-2 text-left font-bold leading-snug"
                 :class="
                   question.id === activeQuestion?.id
                     ? 'bg-secondary text-foreground'
@@ -843,12 +756,13 @@ function updateQuestionPoints(event: Event) {
                 :aria-current="
                   question.id === activeQuestion?.id ? 'step' : undefined
                 "
-                @click="activeQuestionId = question.id"
+                @click="selectQuestion(question.id, $event.detail === 0)"
               >
-                <span class="min-w-6 text-[color:var(--text-muted)]">{{
-                  index + 1
-                }}</span>
-                <span class="line-clamp-2">
+                <span
+                  class="min-w-[3ch] tabular-nums text-[color:var(--text-muted)]"
+                  >{{ index + 1 }}</span
+                >
+                <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
                   {{ question.prompt || t("gameBuilderView.untitledQuestion") }}
                 </span>
               </button>
@@ -856,7 +770,7 @@ function updateQuestionPoints(event: Event) {
           </ol>
           <button
             type="button"
-            class="link-button mt-2 px-2"
+            class="link-button mt-2 shrink-0 self-start px-2"
             @click="addNextQuestion"
           >
             <Plus class="size-5" aria-hidden="true" />
@@ -864,40 +778,43 @@ function updateQuestionPoints(event: Event) {
           </button>
         </nav>
 
-        <div v-if="activeQuestion" class="grid gap-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h1 class="app-title font-extrabold text-foreground">
-              {{
-                t("gameBuilderView.questionOf", {
-                  current: activeOrderIndex + 1,
-                  total: orderedQuestions.length,
-                })
-              }}
-            </h1>
-            <label class="grid gap-1 md:hidden">
-              <span class="sr-only">{{
-                t("gameBuilderView.goToQuestion")
-              }}</span>
-              <select
-                class="min-h-12 rounded-[0.65rem] border-2 border-field bg-white px-3 font-bold"
-                :value="activeQuestion.id"
-                @change="
-                  activeQuestionId = ($event.target as HTMLSelectElement).value
-                "
+        <div v-if="activeQuestion" class="grid min-w-0 gap-5">
+          <label
+            class="sticky top-[var(--app-header-height)] z-10 -my-2 grid w-full min-w-0 bg-background py-2 md:hidden"
+          >
+            <span class="sr-only">{{ t("gameBuilderView.goToQuestion") }}</span>
+            <select
+              class="min-h-12 min-w-0 w-full rounded-[0.65rem] border-2 border-field bg-white px-3 font-bold"
+              :value="activeQuestion.id"
+              @change="
+                selectQuestion(($event.target as HTMLSelectElement).value)
+              "
+            >
+              <option
+                v-for="(question, index) in store.questions"
+                :key="question.id"
+                :value="question.id"
               >
-                <option
-                  v-for="(question, index) in orderedQuestions"
-                  :key="question.id"
-                  :value="question.id"
-                >
-                  {{ index + 1 }}.
-                  {{ question.prompt || t("gameBuilderView.untitledQuestion") }}
-                </option>
-              </select>
-            </label>
-          </div>
+                {{ index + 1 }}.
+                {{ question.prompt || t("gameBuilderView.untitledQuestion") }}
+              </option>
+            </select>
+          </label>
 
-          <div class="grid gap-1.5">
+          <h1
+            ref="questionHeading"
+            tabindex="-1"
+            class="app-title scroll-mt-[calc(var(--app-header-height)+4.5rem)] font-extrabold text-foreground focus:outline-none md:scroll-mt-[calc(var(--app-header-height)+1rem)]"
+          >
+            {{
+              t("gameBuilderView.questionOf", {
+                current: activeQuestionIndex + 1,
+                total: store.questions.length,
+              })
+            }}
+          </h1>
+
+          <div ref="questionPrompt" class="grid gap-1.5">
             <label for="question-prompt" class="field-label">
               {{ t("gameBuilderView.questionLabel") }}
             </label>
@@ -970,7 +887,9 @@ function updateQuestionPoints(event: Event) {
               v-if="previewMedia(activeQuestionIndex, 'media')"
               :media="previewMedia(activeQuestionIndex, 'media')!"
               :alt="t('gameBuilderView.questionMediaPreviewAlt')"
-              class="max-h-64 w-auto max-w-full rounded-[0.85rem]"
+              fit="contain"
+              presentation="preview"
+              class="max-w-lg rounded-[0.85rem]"
             />
             <div class="flex flex-wrap gap-3">
               <label
@@ -1040,7 +959,9 @@ function updateQuestionPoints(event: Event) {
                   v-if="previewMedia(activeQuestionIndex, 'revealMedia')"
                   :media="previewMedia(activeQuestionIndex, 'revealMedia')!"
                   :alt="t('gameBuilderView.revealMediaPreviewAlt')"
-                  class="max-h-48 w-auto max-w-full rounded-[0.85rem]"
+                  fit="contain"
+                  presentation="preview"
+                  class="max-w-sm rounded-[0.85rem]"
                 />
                 <div class="flex flex-wrap gap-3">
                   <label
@@ -1081,7 +1002,7 @@ function updateQuestionPoints(event: Event) {
                     type="number"
                     min="5"
                     max="300"
-                    class="min-h-13 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
+                    class="min-h-13 min-w-0 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
                     @input="updateQuestionDuration"
                   />
                 </label>
@@ -1094,37 +1015,26 @@ function updateQuestionPoints(event: Event) {
                     type="number"
                     :min="MIN_QUESTION_POINTS"
                     :max="MAX_QUESTION_POINTS"
-                    class="min-h-13 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
+                    class="min-h-13 min-w-0 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
                     @input="updateQuestionPoints"
                   />
                 </label>
               </div>
 
-              <label v-if="store.sections.length > 1" class="grid gap-1.5">
-                <span class="field-label">{{
-                  t("gameBuilderView.questionRound")
-                }}</span>
-                <select
-                  class="min-h-13 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
-                  :value="activeQuestion.sectionId"
-                  @change="moveActiveQuestionToSection"
-                >
-                  <option
-                    v-for="section in store.sections"
-                    :key="section.id"
-                    :value="section.id"
-                  >
-                    {{ sectionTitle(section) || section.title }}
-                  </option>
-                </select>
-              </label>
-
               <div class="flex flex-wrap gap-3">
-                <Button variant="secondary" @click="moveActiveQuestion(-1)">
+                <Button
+                  variant="secondary"
+                  :disabled="activeQuestionIndex <= 0"
+                  @click="moveActiveQuestion(-1)"
+                >
                   <ArrowUp class="size-5" aria-hidden="true" />
                   {{ t("gameBuilderView.moveUp") }}
                 </Button>
-                <Button variant="secondary" @click="moveActiveQuestion(1)">
+                <Button
+                  variant="secondary"
+                  :disabled="activeQuestionIndex >= store.questions.length - 1"
+                  @click="moveActiveQuestion(1)"
+                >
                   <ArrowDown class="size-5" aria-hidden="true" />
                   {{ t("gameBuilderView.moveDown") }}
                 </Button>
@@ -1168,7 +1078,7 @@ function updateQuestionPoints(event: Event) {
       </section>
 
       <!-- Step 3: check and save -->
-      <section v-else class="mt-4 grid max-w-[42rem] gap-5">
+      <section v-else class="mt-4 grid max-w-[42rem] gap-5 xl:max-w-[54rem]">
         <h1 class="app-title font-extrabold text-foreground">
           {{ t("gameBuilderView.checkTitle") }}
         </h1>
@@ -1329,132 +1239,6 @@ function updateQuestionPoints(event: Event) {
                 </span>
               </span>
             </label>
-
-            <div class="grid gap-3">
-              <p class="field-label">{{ t("gameBuilderView.sections") }}</p>
-              <p class="field-hint">{{ t("gameBuilderView.sectionsBody") }}</p>
-              <div
-                v-for="(section, sectionIndex) in store.sections"
-                :key="section.id"
-                class="grid gap-3 rounded-[0.85rem] border-2 border-warm-border p-3"
-              >
-                <label class="grid gap-1.5">
-                  <span class="font-bold">
-                    {{
-                      t("gameBuilderView.sectionPlaceholder", {
-                        number: sectionIndex + 1,
-                      })
-                    }}
-                  </span>
-                  <Input
-                    :model-value="sectionTitle(section)"
-                    :placeholder="
-                      isPrimaryLocaleActive ? '' : fallbackPlaceholder
-                    "
-                    @update:model-value="updateSectionTitle(section, $event)"
-                  />
-                </label>
-                <label v-if="sectionIndex > 0" class="grid gap-1.5">
-                  <span class="font-bold">{{
-                    t("gameBuilderView.sectionIntermission")
-                  }}</span>
-                  <select
-                    class="min-h-12 rounded-[0.65rem] border-2 border-field bg-white px-3"
-                    :value="section.intermissionMode"
-                    @change="updateSectionIntermissionMode(section.id, $event)"
-                  >
-                    <option value="inherit">
-                      {{
-                        t("gameBuilderView.sectionIntermissionInherit", {
-                          seconds: store.defaultSectionIntermissionSeconds,
-                        })
-                      }}
-                    </option>
-                    <option value="timer">
-                      {{ t("gameBuilderView.sectionIntermissionTimer") }}
-                    </option>
-                    <option value="manual">
-                      {{ t("gameBuilderView.sectionIntermissionManual") }}
-                    </option>
-                  </select>
-                </label>
-                <label
-                  v-if="section.intermissionMode === 'timer'"
-                  class="grid gap-1.5"
-                >
-                  <span class="font-bold">{{
-                    t("gameBuilderView.secondsAbbr")
-                  }}</span>
-                  <input
-                    :value="
-                      section.intermissionSeconds ??
-                      store.defaultSectionIntermissionSeconds
-                    "
-                    type="number"
-                    :min="MIN_SECTION_INTERMISSION_SECONDS"
-                    :max="MAX_SECTION_INTERMISSION_SECONDS"
-                    class="min-h-12 max-w-40 rounded-[0.65rem] border-2 border-field bg-white px-3"
-                    @input="
-                      updateSectionIntermissionSeconds(section.id, $event)
-                    "
-                  />
-                </label>
-                <div class="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    :disabled="sectionIndex === 0"
-                    @click="moveSection(section.id, -1)"
-                  >
-                    <ArrowUp class="size-5" aria-hidden="true" />
-                    {{ t("gameBuilderView.moveUp") }}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    :disabled="sectionIndex === store.sections.length - 1"
-                    @click="moveSection(section.id, 1)"
-                  >
-                    <ArrowDown class="size-5" aria-hidden="true" />
-                    {{ t("gameBuilderView.moveDown") }}
-                  </Button>
-                  <Button
-                    v-if="store.sections.length > 1"
-                    size="sm"
-                    variant="ghost"
-                    class="!text-destructive"
-                    @click="removeSection(section.id)"
-                  >
-                    {{ t("gameBuilderView.removeSection") }}
-                  </Button>
-                </div>
-              </div>
-              <Button
-                variant="secondary"
-                class="justify-self-start"
-                @click="store.addSection()"
-              >
-                <Plus class="size-5" aria-hidden="true" />
-                {{ t("gameBuilderView.addSection") }}
-              </Button>
-
-              <label class="grid gap-1.5">
-                <span class="font-bold">{{
-                  t("gameBuilderView.defaultSectionIntermission")
-                }}</span>
-                <span class="field-hint">{{
-                  t("gameBuilderView.defaultSectionIntermissionBody")
-                }}</span>
-                <input
-                  :value="store.defaultSectionIntermissionSeconds"
-                  type="number"
-                  :min="MIN_SECTION_INTERMISSION_SECONDS"
-                  :max="MAX_SECTION_INTERMISSION_SECONDS"
-                  class="min-h-13 max-w-40 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
-                  @input="updateDefaultSectionIntermission"
-                />
-              </label>
-            </div>
 
             <div class="grid gap-3">
               <p class="field-label">

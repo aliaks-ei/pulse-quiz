@@ -88,7 +88,7 @@ const questionNumber = computed(() =>
   state.value ? getWalkthroughQuestionNumber(state.value) : 1,
 )
 const sectionTitle = computed(() => {
-  if (!state.value) return null
+  if (!state.value || roundTotal.value <= 1) return null
 
   const section = state.value.game.sections[state.value.currentSectionIndex]
   if (!section) return null

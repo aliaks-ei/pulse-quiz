@@ -95,6 +95,8 @@ const isFinalQuestion = computed(
       sessionStore.game.questionCount,
 )
 const currentSectionTitle = computed(() => {
+  if (roundTotal.value <= 1) return null
+
   const section = sessionStore.game?.sections.find(
     (candidate) => candidate.id === sessionStore.session?.currentSectionId,
   )
