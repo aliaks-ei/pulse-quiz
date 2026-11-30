@@ -107,6 +107,11 @@ export const enManagementMessages = {
     endRoomDescription: "The game ends for everyone. Your quiz is not deleted.",
   },
   gameBuilderView: {
+    mediaFormats: "Choose an image, audio, or video file.",
+    mediaSizeError: "Media files must be 25 MB or smaller.",
+    storageQuotaError:
+      "Storage quota reached: {used} MB of {limit} MB used. Remove some media first.",
+    saveError: "Could not save the quiz. Try again.",
     step1Name: "Name",
     step2Name: "Questions",
     step3Name: "Check and save",
@@ -125,7 +130,7 @@ export const enManagementMessages = {
     questionLabel: "Question text",
     questionPlaceholder: "Type your question here",
     answersLegend: "Type four answers. Pick one as correct.",
-    answerLabel: "Answer {number}",
+    answerLabel: "Answer {letter}",
     answerPlaceholder: "Type answer {letter}",
     questionCount: "{count} question | {count} questions",
     reviewQuestions: "Review questions",

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion-v"
 import { useI18n } from "vue-i18n"
 import { useRouter } from "vue-router"
 
+import { getUserFacingError } from "@/lib/userFacingError"
 import ConnectionIndicator from "@/components/play/ConnectionIndicator.vue"
 import FinalResultsPanel from "@/components/play/FinalResultsPanel.vue"
 import GameplayTransition from "@/components/play/GameplayTransition.vue"
@@ -195,8 +196,7 @@ async function submitAnswer(optionId: string) {
     )
     void sessionStore.refreshSession()
   } catch (error) {
-    actionError.value =
-      error instanceof Error ? error.message : t("playView.submitAnswerError")
+    actionError.value = getUserFacingError(error, "playView.submitAnswerError")
     selectedOptionId.value = sessionStore.snapshot?.submittedOptionId ?? null
   } finally {
     actionState.value = "idle"
@@ -217,7 +217,7 @@ async function runHostAction(
     await action(sessionStore.session.id)
     await sessionStore.refreshSession()
   } catch (error) {
-    actionError.value = error instanceof Error ? error.message : t(errorKey)
+    actionError.value = getUserFacingError(error, errorKey)
   } finally {
     actionState.value = "idle"
   }
@@ -255,9 +255,12 @@ async function playAgain() {
   if (!sessionStore.game || actionState.value !== "idle") return
 
   actionState.value = "advancing"
+  actionError.value = null
   try {
     const session = await gameService.startSession(sessionStore.game.id)
     await router.push(`/session/${session.sessionId}/lobby`)
+  } catch (error) {
+    actionError.value = getUserFacingError(error, "resultsView.playAgainError")
   } finally {
     actionState.value = "idle"
   }
@@ -317,6 +320,7 @@ async function playAgain() {
             :is-waiting-state="isWaitingState"
             :answer-locked="answerLocked"
             :is-submitting="actionState === 'submitting'"
+            :answer-error="isHost ? null : actionError"
             :selected-option-id="selectedOptionId"
             :submitted-is-correct="
               sessionStore.snapshot?.submittedIsCorrect ?? null
@@ -380,6 +384,13 @@ async function playAgain() {
             :viewer-role="sessionStore.viewerRole"
           >
             <template #actions>
+              <p
+                v-if="actionError"
+                class="notice notice-error mt-5"
+                role="alert"
+              >
+                {{ actionError }}
+              </p>
               <div
                 class="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center"
               >

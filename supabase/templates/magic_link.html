@@ -1,13 +1,24 @@
-<h2>Your sign-in code for Pulse Quiz</h2>
-
-<p>Type this code on the Pulse Quiz page:</p>
-
-<p style="font-size: 32px; font-weight: bold; letter-spacing: 6px">
-  {{ .Token }}
-</p>
-
-<p>Or press this button on the same computer where you asked for the code:</p>
-
-<p><a href="{{ .ConfirmationURL }}">Sign in to Pulse Quiz</a></p>
-
-<p>If you did not ask for this email, you can ignore it.</p>
+{{ if and (ge (len .RedirectTo) 10) (eq (slice .RedirectTo (len (slice
+.RedirectTo 10))) "&locale=ru") }}
+<div lang="ru">
+  <h2>Код входа в Pulse Quiz</h2>
+  <p>Введите этот код на странице входа:</p>
+  <p style="font-size: 32px; font-weight: bold; letter-spacing: 6px">
+    {{ .Token }}
+  </p>
+  <p>Можно также войти по кнопке:</p>
+  <p><a href="{{ .ConfirmationURL }}">Войти в Pulse Quiz</a></p>
+  <p>Если вы не запрашивали этот код, просто проигнорируйте письмо.</p>
+</div>
+{{ else }}
+<div lang="en">
+  <h2>Your sign-in code for Pulse Quiz</h2>
+  <p>Type this code on the Pulse Quiz sign-in page:</p>
+  <p style="font-size: 32px; font-weight: bold; letter-spacing: 6px">
+    {{ .Token }}
+  </p>
+  <p>Or use this button to sign in:</p>
+  <p><a href="{{ .ConfirmationURL }}">Sign in to Pulse Quiz</a></p>
+  <p>If you did not ask for this email, you can ignore it.</p>
+</div>
+{{ end }}

@@ -1,7 +1,7 @@
+import { getUserFacingError } from "@/lib/userFacingError"
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { translate } from "@/i18n"
 import { jitterMs, withBackoff } from "@/lib/retry"
 import {
   asBoolean,
@@ -124,10 +124,10 @@ export const useSessionStore = defineStore("session", () => {
         playerStore.syncFromSnapshot(snapshot.value)
       } catch (refreshError) {
         if (!isCurrentLifecycle(sessionId, generation)) return
-        error.value =
-          refreshError instanceof Error
-            ? refreshError.message
-            : translate("storeErrors.sessionRefresh")
+        error.value = getUserFacingError(
+          refreshError,
+          "storeErrors.sessionRefresh",
+        )
         throw refreshError
       } finally {
         if (isCurrentLifecycle(sessionId, generation)) {
@@ -474,10 +474,7 @@ export const useSessionStore = defineStore("session", () => {
       startPresence()
     } catch (loadError) {
       if (!isCurrentLifecycle(sessionId, generation)) return
-      error.value =
-        loadError instanceof Error
-          ? loadError.message
-          : translate("storeErrors.sessionLoad")
+      error.value = getUserFacingError(loadError, "storeErrors.sessionLoad")
       throw loadError
     } finally {
       if (isCurrentLifecycle(sessionId, generation)) {

@@ -97,6 +97,8 @@ export const plGameplayMessages = {
     waitingForHost: "Poczekaj, aż zacznie się następna runda.",
   },
   resultsView: {
+    youTied: "Dzielisz pierwsze miejsce!",
+    playAgainError: "Nie udało się otworzyć nowej gry. Spróbuj ponownie.",
     finished: "Gra się skończyła",
     kicker: "Wyniki końcowe",
     title: "Wyniki końcowe",

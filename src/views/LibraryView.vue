@@ -11,6 +11,7 @@ import {
 import { useI18n } from "vue-i18n"
 import { useRouter } from "vue-router"
 
+import { getUserFacingError } from "@/lib/userFacingError"
 import LibraryListSkeleton from "@/components/library/LibraryListSkeleton.vue"
 import ConfirmDialog from "@/components/ui/ConfirmDialog.vue"
 import PageShell from "@/components/layout/PageShell.vue"
@@ -39,10 +40,7 @@ async function loadGames() {
   try {
     games.value = await gameService.listOwnedGameStatuses()
   } catch (loadError) {
-    error.value =
-      loadError instanceof Error
-        ? loadError.message
-        : t("libraryView.loadError")
+    error.value = getUserFacingError(loadError, "libraryView.loadError")
   } finally {
     isLoading.value = false
   }
@@ -59,10 +57,7 @@ async function confirmDelete() {
     pendingDelete.value = null
     await loadGames()
   } catch (deleteError) {
-    error.value =
-      deleteError instanceof Error
-        ? deleteError.message
-        : t("libraryView.deleteError")
+    error.value = getUserFacingError(deleteError, "libraryView.deleteError")
   } finally {
     isDeleting.value = false
   }
@@ -80,10 +75,7 @@ async function confirmEndSession() {
     pendingEndSession.value = null
     await loadGames()
   } catch (endError) {
-    error.value =
-      endError instanceof Error
-        ? endError.message
-        : t("libraryView.endRoomError")
+    error.value = getUserFacingError(endError, "libraryView.endRoomError")
   } finally {
     isEndingSession.value = false
   }
@@ -98,10 +90,7 @@ async function startGame(gameId: string) {
     const session = await gameService.startSession(gameId)
     await router.push(`/session/${session.sessionId}/lobby`)
   } catch (startError) {
-    error.value =
-      startError instanceof Error
-        ? startError.message
-        : t("gameManageView.launchError")
+    error.value = getUserFacingError(startError, "gameManageView.launchError")
   } finally {
     startingGameId.value = null
   }

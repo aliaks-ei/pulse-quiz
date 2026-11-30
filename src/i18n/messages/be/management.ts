@@ -108,6 +108,11 @@ export const beManagementMessages = {
     endRoomDescription: "Гульня скончыцца для ўсіх. Ваш квіз не выдаляецца.",
   },
   gameBuilderView: {
+    mediaFormats: "Выберыце выяву, аўдыя або відэа.",
+    mediaSizeError: "Выберыце файл памерам да 25 МБ.",
+    storageQuotaError:
+      "Сховішча запоўнена. Занята {used} з {limit} МБ. Выдаліце непатрэбныя файлы і паспрабуйце яшчэ раз.",
+    saveError: "Не ўдалося захаваць квіз. Паспрабуйце яшчэ раз.",
     step1Name: "Назва",
     step2Name: "Пытанні",
     step3Name: "Праверка і захаванне",
@@ -126,7 +131,7 @@ export const beManagementMessages = {
     questionLabel: "Тэкст пытання",
     questionPlaceholder: "Увядзіце тэкст пытання",
     answersLegend: "Увядзіце чатыры адказы. Адзначце адзін правільны.",
-    answerLabel: "Адказ {number}",
+    answerLabel: "Адказ {letter}",
     answerPlaceholder: "Увядзіце адказ {letter}",
     questionCount: "{count} пытанне | {count} пытанні | {count} пытанняў",
     reviewQuestions: "Праверыць пытанні",

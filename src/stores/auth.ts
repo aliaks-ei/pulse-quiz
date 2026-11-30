@@ -2,8 +2,9 @@ import type { Session } from "@supabase/supabase-js"
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { translate } from "@/i18n"
+import { getAppLocale } from "@/i18n"
 import { restoreAuthSession, signInAnonymously } from "@/lib/authBootstrap"
+import { UserFacingError } from "@/lib/userFacingError"
 import { getCaptchaToken } from "@/lib/turnstile"
 import { supabase } from "@/services/supabase"
 
@@ -20,9 +21,10 @@ function resolveAppUrl() {
   return "http://localhost:5175"
 }
 
-function buildAuthCallbackUrl(next = "/library") {
+function buildAuthCallbackUrl(next = "/library", russianEmail = false) {
   const url = new URL("/auth/callback", resolveAppUrl())
   url.searchParams.set("next", next)
+  if (russianEmail) url.searchParams.set("locale", "ru")
   return url.toString()
 }
 
@@ -109,7 +111,7 @@ export const useAuthStore = defineStore("auth", () => {
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
       options: {
-        emailRedirectTo: buildAuthCallbackUrl(next),
+        emailRedirectTo: buildAuthCallbackUrl(next, getAppLocale() === "ru"),
         captchaToken,
       },
     })
@@ -117,8 +119,7 @@ export const useAuthStore = defineStore("auth", () => {
     if (error) throw error
   }
 
-  // The email carries a code as well as a link. The code works on any
-  // device; the link only works in the browser that asked for it.
+  // The same email carries a one-time code and a sign-in link.
   async function verifyEmailCode(email: string, code: string) {
     const { data, error } = await supabase.auth.verifyOtp({
       email: email.trim().toLowerCase(),
@@ -158,7 +159,12 @@ export const useAuthStore = defineStore("auth", () => {
         hostSessionWaiters = hostSessionWaiters.filter(
           (waiter) => waiter.timeoutId !== timeoutId,
         )
-        reject(new Error(translate("storeErrors.finishSignInTimeout")))
+        reject(
+          new UserFacingError(
+            "storeErrors.finishSignInTimeout",
+            "Timed out waiting for the host session.",
+          ),
+        )
       }, timeoutMs)
 
       hostSessionWaiters.push({

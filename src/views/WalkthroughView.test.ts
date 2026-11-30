@@ -26,7 +26,7 @@ vi.mock("@/services/gameService", () => ({
 
 import WalkthroughView from "@/views/WalkthroughView.vue"
 import { gameService } from "@/services/gameService"
-import { translate } from "@/i18n"
+import { setAppLocale, translate } from "@/i18n"
 import { makeGame } from "@/test/factories"
 import { mountWithApp } from "@/test/pinia"
 
@@ -51,6 +51,7 @@ describe("WalkthroughView", () => {
   })
 
   afterEach(() => {
+    setAppLocale("en")
     vi.useRealTimers()
   })
 
@@ -74,12 +75,15 @@ describe("WalkthroughView", () => {
     expect(wrapper.text()).toContain(translate("walkthroughView.emptyTitle"))
   })
 
-  it("surfaces a load error", async () => {
+  it("shows a Russian message when the backend returns a raw error", async () => {
+    setAppLocale("ru")
     getGame.mockRejectedValue(new Error("not found"))
     const wrapper = mountView()
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toBe("not found")
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      "Не удалось открыть квиз. Попробуйте снова.",
+    )
   })
 
   it("toggles between host and player preview modes", async () => {

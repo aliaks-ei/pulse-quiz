@@ -97,6 +97,8 @@ export const beGameplayMessages = {
     waitingForHost: "Пачакайце, пакуль пачнецца наступны раўнд.",
   },
   resultsView: {
+    youTied: "Вы падзялілі першае месца!",
+    playAgainError: "Не ўдалося адкрыць новую гульню. Паспрабуйце яшчэ раз.",
     finished: "Гульня скончылася",
     kicker: "Вынікі",
     title: "Вынікі",

@@ -113,7 +113,11 @@ function rankBadgeClass(rank: number) {
               <p class="text-[1.1rem] font-bold text-[color:var(--text-muted)]">
                 {{
                   isWinningPlayer
-                    ? t("resultsView.youWon")
+                    ? t(
+                        topEntries.length > 1
+                          ? "resultsView.youTied"
+                          : "resultsView.youWon",
+                      )
                     : topEntries.length > 1
                       ? t("resultsView.coWinner")
                       : t("resultsView.winner")

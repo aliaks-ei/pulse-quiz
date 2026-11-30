@@ -104,6 +104,9 @@ export const beCoreMessages = {
     remainingAria: "Час: {label}",
   },
   avatars: {
+    uploadTypeError: "Выберыце фота ў фармаце PNG, JPEG або WebP.",
+    uploadSizeError: "Выберыце фота памерам да 10 МБ.",
+    uploadCompressionError: "Выберыце фота меншага памеру.",
     choose: "Выберыце малюнак",
     previous: "Папярэднія малюнкі",
     next: "Наступныя малюнкі",
@@ -150,6 +153,9 @@ export const beCoreMessages = {
     onScreen: "На тэлевізары: {phase}",
   },
   media: {
+    audioLabel: "Аўдыя",
+    videoLabel: "Відэа",
+    playVideo: "Прайграць відэа",
     assetAlt: "Малюнак",
   },
   storeErrors: {

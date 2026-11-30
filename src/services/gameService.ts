@@ -1,5 +1,6 @@
 import { serverNow } from "@/stores/serverClock"
 import { normalizeAvatarImage } from "@/lib/avatarUpload"
+import { UserFacingError } from "@/lib/userFacingError"
 import { detectMediaKind } from "@/lib/mediaKind"
 import { defaultAppLocale, type AppLocale } from "@/i18n/locale"
 import { readMediaDimensions } from "@/lib/mediaDimensions"
@@ -48,11 +49,17 @@ function isAllowedQuestionMediaType(file: File) {
 
 export function validateQuestionMediaFile(file: File) {
   if (!isAllowedQuestionMediaType(file)) {
-    throw new Error("Upload an image, audio, or video file.")
+    throw new UserFacingError(
+      "gameBuilderView.mediaFormats",
+      "Upload an image, audio, or video file.",
+    )
   }
 
   if (file.size > MAX_QUESTION_MEDIA_BYTES) {
-    throw new Error("Media files must be 25 MB or smaller.")
+    throw new UserFacingError(
+      "gameBuilderView.mediaSizeError",
+      "Media files must be 25 MB or smaller.",
+    )
   }
 }
 
@@ -65,11 +72,11 @@ type UploadedQuestionMedia = {
 }
 
 function formatMegabytes(bytes: number) {
-  return `${Math.round(bytes / 1024 / 1024)} MB`
+  return Math.round(bytes / 1024 / 1024)
 }
 
-// The upload gate answers with a JSON body the browser should show verbatim,
-// so unwrap it rather than surfacing supabase-js's generic status message.
+// Keep quota details available to the translated error and preserve the
+// function's diagnostic text for debugging other failures.
 async function readFunctionError(error: unknown): Promise<Error> {
   const fallback =
     error instanceof Error ? error : new Error("Media upload failed.")
@@ -93,8 +100,19 @@ async function readFunctionError(error: unknown): Promise<Error> {
     typeof body.usedBytes === "number" &&
     typeof body.limitBytes === "number"
   ) {
-    return new Error(
-      `Storage quota reached: ${formatMegabytes(body.usedBytes)} of ${formatMegabytes(body.limitBytes)} used. Remove some media first.`,
+    const used = formatMegabytes(body.usedBytes)
+    const limit = formatMegabytes(body.limitBytes)
+    return new UserFacingError(
+      "gameBuilderView.storageQuotaError",
+      `Storage quota reached: ${used} MB of ${limit} MB used. Remove some media first.`,
+      { used, limit },
+    )
+  }
+
+  if (response.status === 413) {
+    return new UserFacingError(
+      "gameBuilderView.mediaSizeError",
+      "Media files must be 25 MB or smaller.",
     )
   }
 

@@ -14,6 +14,7 @@ import { useCopyToClipboard } from "@/composables/useCopyToClipboard"
 import { useSessionLifecycle } from "@/composables/useSessionLifecycle"
 import { localizedText } from "@/i18n"
 import { resolveAppOrigin } from "@/lib/invite"
+import { getUserFacingError } from "@/lib/userFacingError"
 import { buildInviteUrl } from "@/lib/utils"
 import { gameService } from "@/services/gameService"
 
@@ -40,6 +41,7 @@ const spacedInviteCode = computed(() => {
   return code.length === 8 ? `${code.slice(0, 4)} ${code.slice(4)}` : code
 })
 const isStarting = ref(false)
+const startError = ref<string | null>(null)
 const localizedGameTitle = computed(() => {
   const game = sessionStore.game
   if (!game) return sessionStore.session?.title ?? ""
@@ -77,8 +79,11 @@ watch(
 async function startGame() {
   if (!sessionStore.session || isStarting.value) return
   isStarting.value = true
+  startError.value = null
   try {
     await gameService.startGameplay(sessionStore.session.id)
+  } catch (error) {
+    startError.value = getUserFacingError(error, "lobbyView.startError")
   } finally {
     isStarting.value = false
   }
@@ -108,11 +113,11 @@ async function copyInvite() {
     </header>
 
     <p
-      v-if="sessionStore.error"
+      v-if="sessionStore.error || startError"
       role="alert"
       class="notice notice-error mx-4 mt-4 md:mx-8"
     >
-      {{ sessionStore.error }}
+      {{ sessionStore.error || startError }}
     </p>
 
     <main

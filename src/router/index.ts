@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router"
 
-import { translate } from "@/i18n"
 import { getCanonicalSessionRoute } from "@/lib/sessionHelpers"
 import { pageTitleKeys, type PageTitleKey } from "@/lib/uiCopy"
 import { normalizeNextPath } from "@/lib/utils"
@@ -246,17 +245,9 @@ router.beforeEach(async (to) => {
 
     primeSessionSnapshot(sessionId, snapshot)
     return true
-  } catch (error) {
-    const reason =
-      error instanceof Error && error.message
-        ? error.message
-        : translate("sessionUnavailableView.openRoomError")
-
+  } catch {
     return {
       path: `/session/${sessionId}/unavailable`,
-      query: {
-        reason,
-      },
     }
   }
 })

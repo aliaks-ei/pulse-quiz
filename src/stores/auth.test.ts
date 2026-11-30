@@ -14,6 +14,7 @@ vi.mock("@/lib/turnstile", () => ({
   getTurnstileSiteKey: () => null,
 }))
 
+import { setAppLocale } from "@/i18n"
 import { useAuthStore } from "@/stores/auth"
 import {
   emitAuthStateChange,
@@ -41,6 +42,7 @@ describe("auth store", () => {
   })
 
   afterEach(() => {
+    setAppLocale("en")
     vi.useRealTimers()
   })
 
@@ -182,6 +184,28 @@ describe("auth store", () => {
         },
       ])
     })
+  })
+
+  it("requests a Russian sign-in email when the current locale is Russian", async () => {
+    setAppLocale("ru")
+    const store = useAuthStore()
+
+    await store.signInWithMagicLink("host@example.com", "/games/new")
+
+    expect(mockCalls.auth).toEqual([
+      {
+        name: "signInWithOtp",
+        params: {
+          email: "host@example.com",
+          options: {
+            emailRedirectTo: expect.stringMatching(
+              /\/auth\/callback\?next=%2Fgames%2Fnew&locale=ru$/,
+            ),
+            captchaToken: undefined,
+          },
+        },
+      },
+    ])
   })
 
   describe("signOut", () => {
