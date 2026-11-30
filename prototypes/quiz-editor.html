@@ -1,0 +1,1303 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pulse Quiz · Question editor prototypes</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #fbf6ef;
+        --white: #fff;
+        --ink: #241a15;
+        --muted: #5c4a3f;
+        --line: #dccbb9;
+        --field: #8a7464;
+        --accent: #a3461f;
+        --tint: #f6e8dd;
+        --green: #174d33;
+        --green-bg: #e4f3ea;
+        --danger: #9e2a2a;
+        --blue: #1d5fa6;
+        --radius: 0.85rem;
+        font:
+          112.5%/1.45 "Atkinson Hyperlegible Next",
+          "Atkinson Hyperlegible",
+          system-ui,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      ul {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.16;
+        letter-spacing: -0.025em;
+      }
+      h1 {
+        font-size: 2.25rem;
+      }
+      h2 {
+        font-size: 1.65rem;
+      }
+      h3,
+      legend {
+        font-size: 1.2rem;
+        font-weight: 750;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+      }
+      button,
+      summary,
+      select,
+      .pick {
+        cursor: pointer;
+      }
+      button,
+      input,
+      textarea,
+      select,
+      [tabindex] {
+        scroll-margin-block: 1rem;
+      }
+      :focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 3px;
+      }
+      button {
+        min-height: 48px;
+        min-width: 48px;
+        border: 1px solid var(--field);
+        border-radius: 0.55rem;
+        padding: 0.48rem 0.8rem;
+        background: var(--white);
+        color: var(--ink);
+        font-weight: 680;
+        text-align: center;
+      }
+      button:hover,
+      summary:hover {
+        background: var(--tint);
+      }
+      button[aria-current],
+      button[aria-pressed="true"] {
+        background: var(--tint);
+        border-color: var(--accent);
+      }
+      button.primary {
+        color: var(--white);
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      button.primary:hover {
+        background: #86381a;
+      }
+      button.danger {
+        color: var(--danger);
+      }
+      button.danger.primary {
+        color: var(--white);
+        background: var(--danger);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      button:disabled:hover {
+        background: var(--white);
+      }
+      input[type="text"],
+      textarea,
+      select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: 48px;
+        border: 1px solid var(--field);
+        border-radius: 0.5rem;
+        padding: 0.58rem 0.68rem;
+        color: var(--ink);
+        background: var(--white);
+      }
+      textarea {
+        resize: vertical;
+        min-height: 4.1rem;
+      }
+      label {
+        font-weight: 700;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .shell {
+        max-width: 78rem;
+        margin: auto;
+        overflow-wrap: anywhere;
+      }
+      .lab {
+        background: var(--white);
+        color: var(--ink);
+        padding: 1rem 1.2rem;
+      }
+      .lab-heading,
+      .toolbar,
+      .panel-head,
+      .row,
+      .editor-foot,
+      .dialog-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem 1rem;
+      }
+      .lab-heading,
+      .toolbar,
+      .panel-head,
+      .editor-foot {
+        justify-content: space-between;
+      }
+      .lab-heading {
+        margin-bottom: 0.65rem;
+      }
+      .brand {
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .brand-mark {
+        display: inline-grid;
+        place-items: center;
+        border-radius: 50%;
+        width: 1.8rem;
+        height: 1.8rem;
+        margin-right: 0.35rem;
+        color: var(--white);
+        background: var(--accent);
+        vertical-align: -0.36rem;
+      }
+      .brand-mark svg,
+      button svg {
+        width: 1.1rem;
+        height: 1.1rem;
+        flex: none;
+      }
+      .lab-note,
+      .muted,
+      .hint {
+        color: var(--muted);
+      }
+      .lab-note,
+      .hint {
+        font-size: 0.91rem;
+      }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+      .choices button {
+        text-align: left;
+      }
+      .choices button[aria-pressed="true"] {
+        box-shadow: inset 0 -3px var(--accent);
+      }
+      .recommended,
+      .state,
+      .number {
+        display: inline-block;
+        font-size: 0.79rem;
+        font-weight: 750;
+        padding: 0.13rem 0.4rem;
+        background: var(--green-bg);
+        color: var(--green);
+        border-radius: 0.3rem;
+      }
+      .state[data-complete="false"] {
+        color: #5a3a08;
+        background: #fff2dc;
+      }
+      .recommended {
+        margin-inline-start: 0.23rem;
+      }
+      .layout-note {
+        margin-top: 0.6rem;
+        max-width: 68ch;
+      }
+      .workspace {
+        background: var(--paper);
+        color: var(--ink);
+        border-radius: var(--radius);
+        padding: 1.2rem;
+      }
+      .toolbar {
+        align-items: end;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 1rem;
+      }
+      .toolbar .row {
+        gap: 0.45rem;
+      }
+      .toolbar .muted {
+        margin-top: 0.3rem;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.85fr);
+        gap: 1rem;
+        align-items: start;
+      }
+      .sidebar,
+      .editor,
+      .closed-row {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+      }
+      .sidebar {
+        padding: 0.85rem;
+        position: sticky;
+        top: 0.8rem;
+      }
+      .sidebar ol,
+      .accordion,
+      .review ul {
+        list-style: none;
+        padding: 0;
+        display: grid;
+        gap: 0.4rem;
+      }
+      .sidebar ol {
+        margin-top: 0.65rem;
+        max-height: 26rem;
+        overflow: auto;
+        scrollbar-gutter: stable;
+        padding: 0.22rem;
+      }
+      .nav-item,
+      .closed-row button {
+        width: 100%;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+      }
+      .nav-item {
+        border-color: transparent;
+        padding: 0.45rem;
+        align-items: flex-start;
+      }
+      .nav-title {
+        flex: 1;
+        min-width: 0;
+      }
+      .number {
+        background: var(--paper);
+        color: var(--muted);
+        min-width: 1.7rem;
+        text-align: center;
+      }
+      .nav-state {
+        display: block;
+        font-size: 0.83rem;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .current {
+        color: var(--accent);
+        font-weight: 750;
+      }
+      .compact-picker {
+        display: none;
+      }
+      .editor {
+        min-width: 0;
+        padding: 1rem 1.12rem;
+        box-shadow: 0 3px 14px #41220c0a;
+      }
+      .panel-head {
+        align-items: flex-start;
+      }
+      .panel-head h2 {
+        margin-top: 0.15rem;
+      }
+      .editor-body {
+        display: grid;
+        gap: 1.05rem;
+        margin-top: 0.9rem;
+      }
+      .field {
+        display: grid;
+        gap: 0.35rem;
+      }
+      .field label {
+        font-size: 1rem;
+      }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+      }
+      legend {
+        padding: 0;
+      }
+      .answers {
+        display: grid;
+        gap: 0.43rem;
+        margin-top: 0.5rem;
+      }
+      .answer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(8.5rem, auto);
+        gap: 0.35rem 0.7rem;
+        align-items: end;
+        border: 1px solid var(--line);
+        border-radius: 0.62rem;
+        padding: 0.45rem 0.55rem;
+      }
+      .answer.is-correct {
+        border-color: #518563;
+        background: #f1f8f3;
+      }
+      .answer label[for] {
+        font-size: 0.9rem;
+      }
+      .pick {
+        min-height: 48px;
+        min-width: 48px;
+        display: flex;
+        align-items: center;
+        gap: 0.43rem;
+        padding-inline: 0.2rem;
+        font-size: 0.9rem;
+      }
+      .pick input {
+        width: 23px;
+        height: 23px;
+        flex: none;
+        margin: 0;
+        accent-color: var(--green);
+      }
+      .is-correct .pick {
+        color: var(--green);
+      }
+      details {
+        border-top: 1px solid var(--line);
+      }
+      details > summary {
+        min-height: 48px;
+        font-weight: 740;
+        padding: 0.56rem 0.3rem;
+        list-style-position: inside;
+        border-radius: 0.35rem;
+      }
+      details > div {
+        display: grid;
+        gap: 0.65rem;
+        padding: 0 0.25rem 0.65rem;
+      }
+      .attachments {
+        display: grid;
+        gap: 0.65rem;
+      }
+      .media {
+        display: grid;
+        gap: 0.3rem;
+        justify-items: start;
+        min-width: 0;
+      }
+      .media figure {
+        display: grid;
+        gap: 0.25rem;
+        margin: 0;
+        max-width: 100%;
+      }
+      .media figcaption {
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .media img,
+      .media video {
+        display: block;
+        width: auto;
+        max-width: 100%;
+        max-height: 12rem;
+        border-radius: 0.45rem;
+      }
+      .media audio {
+        max-width: 100%;
+      }
+      .reveal {
+        padding: 0.7rem 0.8rem;
+        background: #fbf3e9;
+        border: 1px solid var(--line);
+        border-radius: 0.6rem;
+      }
+      .reveal details {
+        border: 0;
+      }
+      .reveal h3 {
+        margin-bottom: 0.2rem;
+      }
+      .editor-foot {
+        margin-top: 0.95rem;
+        padding-top: 0.7rem;
+        border-top: 1px solid var(--line);
+      }
+      .editor-foot .row {
+        gap: 0.45rem;
+      }
+      .confirmed,
+      .notice {
+        color: var(--green);
+        font-weight: 650;
+      }
+      .undo {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.35rem 0.8rem;
+        padding: 0.5rem 0.7rem;
+        margin-bottom: 0.85rem;
+        background: var(--green-bg);
+        border-radius: 0.55rem;
+      }
+      .flow,
+      .stack {
+        max-width: 47rem;
+        margin-inline: auto;
+      }
+      .flow-top {
+        display: grid;
+        gap: 0.55rem;
+        margin-bottom: 0.65rem;
+      }
+      .flow-top label,
+      .compact-picker label {
+        font-size: 0.9rem;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.45rem;
+        list-style: none;
+        padding: 0;
+      }
+      .steps button {
+        width: 100%;
+        font-size: 0.9rem;
+      }
+      .closed-row button {
+        border-color: transparent;
+        gap: 0.65rem;
+        padding: 0.56rem 0.7rem;
+      }
+      .closed-row button > span:nth-child(2) {
+        flex: 1;
+      }
+      .closed-row button strong {
+        color: var(--accent);
+      }
+      .review li {
+        border-top: 1px solid var(--line);
+        padding-top: 0.65rem;
+      }
+      .review .issue {
+        color: var(--danger);
+        margin-bottom: 0.35rem;
+      }
+      .review .row {
+        justify-content: space-between;
+      }
+      dialog {
+        max-inline-size: min(30rem, calc(100% - 1.5rem));
+        max-block-size: calc(100% - 1.5rem);
+        border: 1px solid var(--field);
+        border-radius: var(--radius);
+        background: var(--white);
+        color: var(--ink);
+        padding: 1.15rem;
+        overflow-wrap: anywhere;
+      }
+      dialog::backdrop {
+        background: #241a1566;
+      }
+      dialog p {
+        margin-block: 0.6rem;
+      }
+      .dialog-actions {
+        justify-content: flex-end;
+        margin-top: 0.8rem;
+      }
+      .sr {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      @media (width < 55rem) {
+        .split {
+          display: block;
+        }
+        .sidebar {
+          display: none;
+        }
+        .compact-picker {
+          display: grid;
+          gap: 0.25rem;
+          margin-bottom: 0.7rem;
+        }
+      }
+      @media (width < 35rem) {
+        h1 {
+          font-size: 1.85rem;
+        }
+        h2 {
+          font-size: 1.45rem;
+        }
+        .workspace,
+        .editor {
+          padding: 0.72rem;
+        }
+        .answer {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .choices button {
+          flex: 1 1 auto;
+        }
+        .steps button {
+          padding: 0.35rem 0.15rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="lab">
+        <div class="lab-heading">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M2 12h5l3-6 4 12 3-6h5" /></svg></span
+            >Pulse Quiz
+          </div>
+          <p class="lab-note">
+            Interactive prototype · Changes stay in this tab
+          </p>
+        </div>
+        <div class="choices" role="group" aria-label="Compare editor layouts">
+          <button type="button" data-mode="editor" aria-pressed="true">
+            Question list <span class="recommended">Recommended</span>
+          </button>
+          <button type="button" data-mode="guided" aria-pressed="false">
+            Guided steps
+          </button>
+          <button type="button" data-mode="inline" aria-pressed="false">
+            Expandable list
+          </button>
+        </div>
+        <p class="layout-note hint" id="layout-note">
+          Pick any question and edit it in one place. Your changes carry across
+          layouts.
+        </p>
+      </header>
+
+      <main class="workspace" aria-labelledby="quiz-title">
+        <header class="toolbar">
+          <div>
+            <h1 id="quiz-title">Around Portugal</h1>
+            <p class="muted" id="question-count">3 questions</p>
+          </div>
+          <div class="row">
+            <button type="button" id="review" data-action="review">
+              Review questions
+            </button>
+            <button
+              type="button"
+              class="primary"
+              id="add-question"
+              data-action="add"
+            >
+              + Add question
+            </button>
+          </div>
+        </header>
+        <div id="undo"></div>
+        <div id="workspace"></div>
+        <p id="announcement" class="sr" role="status"></p>
+        <p id="media-error" class="sr" role="alert"></p>
+      </main>
+
+      <dialog
+        id="remove-dialog"
+        aria-labelledby="remove-title"
+        aria-describedby="remove-context"
+      >
+        <h2 id="remove-title">Remove this question?</h2>
+        <p id="remove-context"></p>
+        <form method="dialog" class="dialog-actions">
+          <button value="cancel" autofocus>Keep question</button>
+          <button value="remove" class="danger primary">Remove question</button>
+        </form>
+      </dialog>
+      <input
+        type="file"
+        id="file-picker"
+        accept="image/*,video/*,audio/*"
+        hidden
+      />
+    </div>
+    <script>
+      const letters = ["A", "B", "C", "D"]
+      const workspace = document.querySelector("#workspace")
+      const dialog = document.querySelector("#remove-dialog")
+      const picker = document.querySelector("#file-picker")
+      const announcement = document.querySelector("#announcement")
+      const ideas = {
+        editor:
+          "Pick any question and edit it in one place. Your changes carry across layouts.",
+        guided:
+          "Work through Question, Answers and After the answer in order. Your changes carry across layouts.",
+        inline:
+          "See the quiz in order and open a question where it sits. Your changes carry across layouts.",
+      }
+      let nextId = 1
+      function makeQuestion(
+        prompt = "",
+        options = ["", "", "", ""],
+        correct = null,
+        reveal = "",
+      ) {
+        return { id: nextId++, prompt, options, correct, reveal, media: {} }
+      }
+      const questions = [
+        makeQuestion(
+          "What is the capital of Portugal?",
+          ["Porto", "Lisbon", "Coimbra", "Faro"],
+          1,
+          "Lisbon is often called the City of Seven Hills.",
+        ),
+        makeQuestion(
+          "Which city is home to the Clérigos Tower?",
+          ["Braga", "Porto", "Aveiro", "Évora"],
+          1,
+        ),
+        makeQuestion(
+          "Which island is famous for its fortified wine?",
+          ["Madeira", "São Miguel", "Terceira", "Pico"],
+          0,
+        ),
+      ]
+      let mode = "editor"
+      let active = questions[0].id
+      let step = 0
+      let reviewing = false
+      let inlineCollapsed = false
+      let removed = null
+      let mediaTarget = null
+      let removingId = null
+      const disclosed = new Set()
+      const activeQuestion = () =>
+        questions.find((question) => question.id === active)
+      const questionName = (question) =>
+        question.prompt.trim() || "Untitled question"
+      const issues = (question) => [
+        ...(!question.prompt.trim()
+          ? [{ target: "prompt", message: "Write the question." }]
+          : []),
+        ...question.options.flatMap((answer, i) =>
+          answer.trim()
+            ? []
+            : [
+                {
+                  target: "answer-" + i,
+                  message: "Write answer " + letters[i] + ".",
+                },
+              ],
+        ),
+        ...(question.correct === null
+          ? [{ target: "right-0", message: "Mark the correct answer." }]
+          : []),
+      ]
+      const escape = (value) =>
+        String(value).replace(
+          /[&<>"']/g,
+          (char) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[char],
+        )
+      function tell(message) {
+        announcement.textContent = message
+      }
+      function focusOn(id) {
+        document.getElementById(id)?.focus()
+      }
+      function titleFor(slot) {
+        if (slot === "question") return "question"
+        if (slot === "reveal") return "answer reveal"
+        return "answer " + letters[Number(slot)]
+      }
+      function mediaControl(question, slot) {
+        const label = titleFor(slot)
+        const asset = question.media[slot]
+        const output = asset
+          ? {
+              image:
+                '<img src="' +
+                asset.url +
+                '" alt="Attached media for the ' +
+                label +
+                '">',
+              video:
+                '<video src="' +
+                asset.url +
+                '" controls preload="metadata" aria-label="Video for the ' +
+                label +
+                '"></video>',
+              audio:
+                '<audio src="' +
+                asset.url +
+                '" controls preload="metadata" aria-label="Audio for the ' +
+                label +
+                '"></audio>',
+            }[asset.kind]
+          : ""
+        return (
+          '<div class="media">' +
+          (asset
+            ? "<figure>" +
+              output +
+              "<figcaption>" +
+              escape(asset.name) +
+              "</figcaption></figure>"
+            : "") +
+          '<div class="row"><button type="button" id="media-' +
+          slot +
+          '" data-action="file" data-slot="' +
+          slot +
+          '">' +
+          (asset ? "Replace " : "Add ") +
+          label +
+          " media</button>" +
+          (asset
+            ? '<button type="button" data-action="remove-media" data-slot="' +
+              slot +
+              '">Remove ' +
+              label +
+              " media</button>"
+            : "") +
+          "</div></div>"
+        )
+      }
+      function questionFields(question) {
+        return (
+          '<div class="field"><label for="prompt">Question text</label><textarea id="prompt" data-field="prompt" rows="2">' +
+          escape(question.prompt) +
+          "</textarea>" +
+          mediaControl(question, "question") +
+          "</div>"
+        )
+      }
+      function answerFields(question) {
+        const open = disclosed.has(question.id + ":choices")
+        return (
+          '<div><fieldset aria-describedby="answers-hint"><legend>Answers</legend>' +
+          '<p class="hint" id="answers-hint">Write all four answers. Mark one as correct.</p><div class="answers">' +
+          question.options
+            .map((answer, i) => {
+              const correct = question.correct === i
+              return (
+                '<div class="answer' +
+                (correct ? " is-correct" : "") +
+                '">' +
+                '<div class="field"><label for="answer-' +
+                i +
+                '">Answer ' +
+                letters[i] +
+                '</label><input type="text" id="answer-' +
+                i +
+                '" data-answer="' +
+                i +
+                '" value="' +
+                escape(answer) +
+                '"></div><label class="pick"><input type="radio" name="correct" id="right-' +
+                i +
+                '" value="' +
+                i +
+                '" aria-label="Answer ' +
+                letters[i] +
+                ' is correct"' +
+                (correct ? " checked" : "") +
+                "><span>" +
+                (correct ? "Correct answer" : "Mark correct") +
+                "</span></label></div>"
+              )
+            })
+            .join("") +
+          "</div></fieldset>" +
+          '<details data-disclosure="choices"' +
+          (open ? " open" : "") +
+          "><summary>Media for individual answers (optional)</summary>" +
+          '<div class="attachments"><p class="hint">Add a file to go with an answer choice while players are choosing.</p>' +
+          letters.map((_, i) => mediaControl(question, String(i))).join("") +
+          "</div></details></div>"
+        )
+      }
+      function revealFields(question) {
+        const open =
+          mode === "guided" ||
+          disclosed.has(question.id + ":reveal") ||
+          Boolean(question.reveal || question.media.reveal)
+        return (
+          '<section class="reveal" aria-labelledby="reveal-heading"><h3 id="reveal-heading">After the answer</h3>' +
+          '<p class="hint">Show a short note or media when you reveal the correct answer.</p>' +
+          '<details data-disclosure="reveal"' +
+          (open ? " open" : "") +
+          "><summary>" +
+          (question.reveal || question.media.reveal
+            ? "Edit reveal text or media"
+            : "Add reveal text or media") +
+          '</summary><div><div class="field"><label for="reveal">Reveal text (optional)</label>' +
+          '<textarea id="reveal" rows="2" data-field="reveal">' +
+          escape(question.reveal) +
+          "</textarea></div>" +
+          mediaControl(question, "reveal") +
+          "</div></details></section>"
+        )
+      }
+      function editor(question) {
+        const index = questions.indexOf(question)
+        const fields = [questionFields, answerFields, revealFields]
+        return (
+          '<article class="editor" aria-labelledby="question-heading"><div class="panel-head">' +
+          '<h2 id="question-heading" tabindex="-1">Question ' +
+          (index + 1) +
+          " of " +
+          questions.length +
+          "</h2>" +
+          '<span class="state" data-complete="' +
+          String(issues(question).length === 0) +
+          '">' +
+          (issues(question).length ? "In progress" : "Ready") +
+          "</span></div>" +
+          '<div class="editor-body">' +
+          (mode === "guided"
+            ? fields[step](question)
+            : fields.map((field) => field(question)).join("")) +
+          '</div><footer class="editor-foot"><button type="button" class="danger" id="remove-question" data-action="remove">Remove question</button>' +
+          (mode === "guided"
+            ? '<div class="row">' +
+              (step > 0
+                ? '<button type="button" data-action="step" data-step="' +
+                  (step - 1) +
+                  '">Back</button>'
+                : "") +
+              (step < 2
+                ? '<button type="button" class="primary" data-action="step" data-step="' +
+                  (step + 1) +
+                  '">' +
+                  ["Next: answers", "Next: answer reveal"][step] +
+                  "</button>"
+                : '<button type="button" class="primary" data-action="review">Review questions</button>') +
+              "</div>"
+            : '<button type="button" class="primary" data-action="add">+ Add question</button>') +
+          (mode === "inline"
+            ? '<button type="button" data-action="collapse" aria-expanded="true">Close editor</button>'
+            : "") +
+          "</footer></article>"
+        )
+      }
+      function questionPicker(className) {
+        return (
+          '<div class="' +
+          className +
+          '"><label for="jump">Go to question</label><select id="jump">' +
+          questions
+            .map(
+              (question, index) =>
+                '<option value="' +
+                question.id +
+                '"' +
+                (question.id === active ? " selected" : "") +
+                ">" +
+                (index + 1) +
+                ". " +
+                escape(questionName(question)) +
+                "</option>",
+            )
+            .join("") +
+          "</select></div>"
+        )
+      }
+      function showSplit(question) {
+        return (
+          '<div class="split"><nav class="sidebar" aria-label="Questions"><h3>Questions</h3><ol>' +
+          questions
+            .map(
+              (item, index) =>
+                '<li><button class="nav-item" type="button" data-action="open" data-id="' +
+                item.id +
+                '"' +
+                (item === question ? ' aria-current="true"' : "") +
+                '><span class="number">' +
+                (index + 1) +
+                '</span><span class="nav-title"><span data-name="' +
+                item.id +
+                '">' +
+                escape(questionName(item)) +
+                '</span><span class="nav-state" data-state="' +
+                item.id +
+                '">' +
+                (item === question
+                  ? '<span class="current">Editing</span>'
+                  : issues(item).length
+                    ? "In progress"
+                    : "") +
+                "</span></span></button></li>",
+            )
+            .join("") +
+          "</ol></nav>" +
+          "<div>" +
+          questionPicker("compact-picker") +
+          editor(question) +
+          "</div></div>"
+        )
+      }
+      function showGuided(question) {
+        return (
+          '<div class="flow"><div class="flow-top">' +
+          questionPicker("field") +
+          '<ol class="steps" aria-label="Question editing steps">' +
+          ["Question", "Answers", "After the answer"]
+            .map(
+              (label, index) =>
+                '<li><button type="button" data-action="step" data-step="' +
+                index +
+                '"' +
+                (step === index ? ' aria-current="step"' : "") +
+                ">" +
+                (index + 1) +
+                ". " +
+                label +
+                "</button></li>",
+            )
+            .join("") +
+          "</ol></div>" +
+          editor(question) +
+          "</div>"
+        )
+      }
+      function showInline(question) {
+        const expanded = inlineCollapsed ? null : question
+        return (
+          '<ol class="stack accordion" aria-label="Questions">' +
+          questions
+            .map(
+              (item, index) =>
+                "<li" +
+                (item === expanded ? "" : ' class="closed-row"') +
+                ">" +
+                (item === expanded
+                  ? editor(question)
+                  : '<button type="button" data-action="open" data-id="' +
+                    item.id +
+                    '" aria-expanded="false"><span class="number">' +
+                    (index + 1) +
+                    "</span><span>" +
+                    escape(questionName(item)) +
+                    '</span><strong>Edit<span class="sr"> question ' +
+                    (index + 1) +
+                    "</span></strong></button>") +
+                "</li>",
+            )
+            .join("") +
+          "</ol>"
+        )
+      }
+      function showReview() {
+        const outstanding = questions.filter(
+          (question) => issues(question).length,
+        ).length
+        const summary = outstanding
+          ? outstanding +
+            (outstanding === 1 ? " question needs" : " questions need") +
+            " a few details."
+          : questions.length
+            ? "Every question has four answers and one marked correct."
+            : "Add a question to start your quiz."
+        return (
+          '<section class="editor stack review"><div class="panel-head"><h2 id="question-heading" tabindex="-1">Review questions</h2>' +
+          '<button type="button" data-action="back">Back to editing</button></div><p class="muted">' +
+          summary +
+          "</p>" +
+          '<ul class="editor-body">' +
+          questions
+            .map((question, i) => {
+              const missing = issues(question)
+              return (
+                '<li><div class="row"><h3>' +
+                (i + 1) +
+                ". " +
+                escape(questionName(question)) +
+                "</h3>" +
+                '<button type="button" data-action="open" data-id="' +
+                question.id +
+                '">Edit question ' +
+                (i + 1) +
+                "</button></div>" +
+                (missing.length
+                  ? missing
+                      .map(
+                        (issue) =>
+                          '<p class="issue"><button type="button" class="danger" data-action="fix" data-id="' +
+                          question.id +
+                          '" data-target="' +
+                          issue.target +
+                          '">' +
+                          issue.message +
+                          "</button></p>",
+                      )
+                      .join("")
+                  : '<p class="confirmed">Correct answer · ' +
+                    escape(question.options[question.correct]) +
+                    "</p>") +
+                "</li>"
+              )
+            })
+            .join("") +
+          "</ul></section>"
+        )
+      }
+      function render() {
+        const question = activeQuestion()
+        document.querySelector("#question-count").textContent =
+          questions.length +
+          (questions.length === 1 ? " question" : " questions")
+        document.querySelector("#review").hidden = reviewing
+        document.querySelector("#layout-note").textContent = ideas[mode]
+        for (const button of document.querySelectorAll("[data-mode]")) {
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.mode === mode),
+          )
+        }
+        document.querySelector("#undo").innerHTML = removed
+          ? '<div class="undo"><span>Question removed.</span><button type="button" data-action="undo">Undo removal</button></div>'
+          : ""
+        if (reviewing) workspace.innerHTML = showReview()
+        else if (!question)
+          workspace.innerHTML =
+            '<section class="editor"><h2 id="question-heading" tabindex="-1">No questions yet</h2><p>Choose Add question to get started.</p></section>'
+        else
+          workspace.innerHTML = {
+            editor: showSplit,
+            guided: showGuided,
+            inline: showInline,
+          }[mode](question)
+      }
+      function openQuestion(id, target = "question-heading") {
+        active = id
+        inlineCollapsed = false
+        step =
+          target.startsWith("answer-") || target.startsWith("right-") ? 1 : 0
+        reviewing = false
+        render()
+        focusOn(target)
+      }
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("button")
+        if (!button) return
+        const { action, mode: chosenMode, id, slot, target } = button.dataset
+        if (chosenMode) {
+          if (chosenMode === mode) return
+          mode = chosenMode
+          reviewing = false
+          render()
+          return
+        }
+        const question = activeQuestion()
+        if (action === "add") {
+          const added = makeQuestion()
+          questions.push(added)
+          openQuestion(added.id, "prompt")
+          tell("Question " + questions.length + " added.")
+        }
+        if (action === "open" || action === "fix")
+          openQuestion(Number(id), target)
+        if (action === "collapse" && question) {
+          inlineCollapsed = true
+          render()
+          workspace.querySelector('[data-id="' + question.id + '"]')?.focus()
+        }
+        if (action === "step") {
+          step = Number(button.dataset.step)
+          render()
+          focusOn(["prompt", "answer-0", "reveal"][step])
+        }
+        if (action === "review" || action === "back") {
+          reviewing = action === "review"
+          render()
+          focusOn("question-heading")
+        }
+        if (action === "remove" && question) {
+          removingId = question.id
+          dialog.returnValue = ""
+          document.querySelector("#remove-context").textContent =
+            "Question " +
+            (questions.indexOf(question) + 1) +
+            " · " +
+            questionName(question)
+          dialog.showModal()
+        }
+        if (action === "undo" && removed) {
+          const { question: previous, index } = removed
+          questions.splice(index, 0, previous)
+          removed = null
+          openQuestion(previous.id)
+          tell("Question restored.")
+        }
+        if (action === "file" && question) {
+          mediaTarget = { id: question.id, slot }
+          picker.value = ""
+          picker.click()
+        }
+        if (action === "remove-media" && question) {
+          URL.revokeObjectURL(question.media[slot].url)
+          delete question.media[slot]
+          render()
+          focusOn("media-" + slot)
+          tell("Media removed from the " + titleFor(slot) + ".")
+        }
+      })
+      dialog.addEventListener("close", () => {
+        if (dialog.returnValue !== "remove") return
+        const index = questions.findIndex(
+          (question) => question.id === removingId,
+        )
+        if (index < 0) return
+        if (removed)
+          Object.values(removed.question.media).forEach((asset) =>
+            URL.revokeObjectURL(asset.url),
+          )
+        const [question] = questions.splice(index, 1)
+        removed = { question, index }
+        active = (questions[index] ?? questions[index - 1])?.id ?? null
+        step = 0
+        render()
+        focusOn("question-heading")
+        tell("Question removed. You can undo the removal.")
+      })
+      function updateQuestionStatus(question) {
+        const status = workspace.querySelector("[data-complete]")
+        const complete = issues(question).length === 0
+        status.dataset.complete = String(complete)
+        status.textContent = complete ? "Ready" : "In progress"
+      }
+      workspace.addEventListener("input", (event) => {
+        const field = event.target
+        const question = activeQuestion()
+        if (field.dataset.field) question[field.dataset.field] = field.value
+        else if (field.dataset.answer !== undefined)
+          question.options[Number(field.dataset.answer)] = field.value
+        else return
+        if (field.dataset.field === "prompt") {
+          const name = workspace.querySelector(
+            '[data-name="' + question.id + '"]',
+          )
+          if (name) name.textContent = questionName(question)
+          const currentOption = workspace.querySelector("#jump option:checked")
+          if (currentOption)
+            currentOption.textContent =
+              questions.indexOf(question) + 1 + ". " + questionName(question)
+        }
+        updateQuestionStatus(question)
+      })
+      workspace.addEventListener("change", (event) => {
+        const field = event.target
+        if (field.id === "jump") openQuestion(Number(field.value))
+        if (field.name !== "correct") return
+        const question = activeQuestion()
+        question.correct = Number(field.value)
+        workspace.querySelectorAll(".answer").forEach((answer, i) => {
+          const correct = question.correct === i
+          answer.classList.toggle("is-correct", correct)
+          answer.querySelector(".pick span").textContent = correct
+            ? "Correct answer"
+            : "Mark correct"
+        })
+        updateQuestionStatus(question)
+      })
+      workspace.addEventListener("click", (event) => {
+        const summary = event.target.closest("summary")
+        if (!summary) return
+        const details = summary.parentElement
+        const key = active + ":" + details.dataset.disclosure
+        if (details.open) disclosed.delete(key)
+        else disclosed.add(key)
+      })
+      picker.addEventListener("change", () => {
+        const file = picker.files[0]
+        const target = mediaTarget
+        mediaTarget = null
+        if (!file || !target) return
+        const question = questions.find((item) => item.id === target.id)
+        if (!question) return
+        const kind = file.type.split("/")[0]
+        const error = document.querySelector("#media-error")
+        if (!["image", "video", "audio"].includes(kind)) {
+          error.className = "hint"
+          error.textContent = "Choose an image, video or audio file."
+          focusOn("media-" + target.slot)
+          return
+        }
+        error.className = "sr"
+        error.textContent = ""
+        const previous = question.media[target.slot]
+        if (previous) URL.revokeObjectURL(previous.url)
+        question.media[target.slot] = {
+          name: file.name,
+          kind,
+          url: URL.createObjectURL(file),
+        }
+        render()
+        focusOn("media-" + target.slot)
+        tell("Media added to the " + titleFor(target.slot) + ".")
+      })
+      render()
+    </script>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue"
 
+import SelectField from "@/components/ui/SelectField.vue"
 import { translate } from "@/i18n"
 import { appLocaleOptions, type AppLocale } from "@/i18n/locale"
 
@@ -23,13 +24,10 @@ const tooltip = computed(() =>
     <span class="field-label">
       {{ translate("builder.translations.primaryPicker") }}
     </span>
-    <select
-      class="min-h-13 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem] text-foreground disabled:opacity-60"
+    <SelectField
+      :model-value="primaryLocale"
       :disabled="locked"
-      :value="primaryLocale"
-      @change="
-        emit('change', ($event.target as HTMLSelectElement).value as AppLocale)
-      "
+      @update:model-value="emit('change', $event as AppLocale)"
     >
       <option
         v-for="option in appLocaleOptions"
@@ -38,6 +36,6 @@ const tooltip = computed(() =>
       >
         {{ option.nativeLabel }}
       </option>
-    </select>
+    </SelectField>
   </label>
 </template>
