@@ -63,14 +63,13 @@ begin
     join pg_namespace namespace on namespace.oid = relation.relnamespace
     where namespace.nspname = 'public'
       and trigger.tgname in (
-        'trg_live_sessions_assign_version',
         'trg_live_sessions_room_limit',
         'trg_session_players_capacity'
       )
       and trigger.tgenabled = 'O'
       and not trigger.tgisinternal
-  ) <> 3 then
-    raise exception 'Entitlement or version trigger is missing or disabled';
+  ) <> 2 then
+    raise exception 'Entitlement trigger is missing or disabled';
   end if;
 
   select * into entitlement
@@ -160,6 +159,27 @@ begin
 end;
 $$;
 
+-- Browser writes go through RPCs. A table grant past SELECT lets a token write
+-- around them, which is how a quiz could be hard-deleted past the trash.
+create table public.chunk0_scratch_table (id integer);
+
+do $$
+declare
+  writable text;
+begin
+  select string_agg(distinct table_name || ' to ' || grantee, ', ')
+  into writable
+  from information_schema.role_table_grants
+  where table_schema = 'public'
+    and grantee in ('anon', 'authenticated')
+    and privilege_type <> 'SELECT';
+
+  if writable is not null then
+    raise exception 'Browser roles can write public tables: %', writable;
+  end if;
+end;
+$$;
+
 do $$
 declare
   test_user_id constant uuid := '00000000-0000-0000-0000-000000000010';
@@ -196,18 +216,6 @@ begin
     test_session_id, test_game_id, 'Chunk 0 verification',
     public.generate_invite_code(), test_user_id
   );
-
-  if not exists (
-    select 1
-    from public.game_versions version
-    join public.live_sessions session
-      on session.game_version_id = version.id
-    where session.id = test_session_id
-      and version.game_id = test_game_id
-      and version.state = 'sealed'
-  ) then
-    raise exception 'Creating a session did not capture a sealed game version';
-  end if;
 end;
 $$;
 

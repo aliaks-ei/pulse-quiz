@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue"
+import { computed, onUnmounted, ref, watch } from "vue"
 import { AnimatePresence, motion } from "motion-v"
 import { useI18n } from "vue-i18n"
 import { useRouter } from "vue-router"
@@ -159,6 +159,43 @@ watch(
   { immediate: true },
 )
 
+// The server advances a phase only when a request reaches it after the
+// deadline. A refresh that lands a moment early changes nothing, so retry
+// until the phase moves on instead of waiting for the next heartbeat.
+const DEADLINE_RETRY_MS = 1000
+const DEADLINE_RETRY_LIMIT = 5
+let deadlineRetryId: number | null = null
+
+function clearDeadlineRetry() {
+  if (deadlineRetryId !== null) {
+    window.clearTimeout(deadlineRetryId)
+    deadlineRetryId = null
+  }
+}
+
+async function refreshAfterDeadline(attempt = 0) {
+  clearDeadlineRetry()
+  const deadline = timerEndIso.value
+  if (!deadline || sessionStore.session?.isPaused) return
+
+  await sessionStore.refreshSession().catch(() => {
+    // The session view already surfaces sync errors from store state.
+  })
+
+  if (
+    attempt < DEADLINE_RETRY_LIMIT &&
+    timerEndIso.value === deadline &&
+    phaseTimer.remainingMs.value === 0 &&
+    !sessionStore.session?.isPaused &&
+    phase.value !== "finished"
+  ) {
+    deadlineRetryId = window.setTimeout(
+      () => void refreshAfterDeadline(attempt + 1),
+      DEADLINE_RETRY_MS,
+    )
+  }
+}
+
 watch(
   () => phaseTimer.remainingMs.value,
   (remainingMs, previousMs) => {
@@ -169,10 +206,12 @@ watch(
       sessionStore.session &&
       phase.value !== "finished"
     ) {
-      void sessionStore.refreshSession()
+      void refreshAfterDeadline()
     }
   },
 )
+
+onUnmounted(clearDeadlineRetry)
 
 async function submitAnswer(optionId: string) {
   if (

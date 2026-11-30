@@ -505,7 +505,15 @@ export const gameService = {
       },
     })
 
-    if (error) throw error
+    if (error) {
+      if (/in a live game/i.test(error.message ?? "")) {
+        throw new UserFacingError(
+          "gameBuilderView.liveGameSaveError",
+          error.message,
+        )
+      }
+      throw error
+    }
     const gameId = data as string
 
     const { error: revealSettingsError } = await supabase.rpc(
@@ -674,6 +682,8 @@ export const gameService = {
     })
 
     if (error) throw error
+    // An unknown code returns null so the server can count the attempt.
+    if (!data) throw new Error("Invalid invite code")
     return data as InviteSessionSummary
   },
 
@@ -687,6 +697,7 @@ export const gameService = {
     })
 
     if (error) throw error
+    if (!data) throw new Error("Invalid invite code")
     return normalizeSnapshot(data as SessionSnapshot)
   },
 

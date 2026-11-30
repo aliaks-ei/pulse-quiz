@@ -175,6 +175,43 @@ describe("rpc wrappers", () => {
     expect(summary.isJoinable).toBe(true)
   })
 
+  it("treats a null invite lookup as an invalid code", async () => {
+    setRpc("get_invite_session_summary", null)
+    setRpc("join_or_resume_session", null)
+
+    const lookup = gameService.getInviteSessionSummary("WRONG123")
+    await expect(lookup).rejects.toSatisfy(isInvalidInviteError)
+    const join = gameService.joinSession({
+      inviteCode: "WRONG123",
+      displayName: "Ann",
+      avatarKey: "avatar-01",
+    })
+    await expect(join).rejects.toSatisfy(isInvalidInviteError)
+  })
+
+  it("explains that a quiz in a live game cannot be saved", async () => {
+    setRpcError(
+      "upsert_game_with_questions",
+      new Error(
+        "This quiz is in a live game. End the game before you save changes.",
+      ),
+    )
+    await expect(
+      gameService.saveGame({
+        id: "game-1",
+        title: "Quiz",
+        primaryLocale: "en",
+        titleI18n: {},
+        defaultQuestionPoints: 1,
+        defaultSectionIntermissionSeconds: 10,
+        defaultAnswerRevealSeconds: 5,
+        manualQuestionAdvance: false,
+        questions: [],
+        sections: [],
+      }),
+    ).rejects.toMatchObject({ key: "gameBuilderView.liveGameSaveError" })
+  })
+
   it("hostAdvanceSessionPhase passes the expected phase", async () => {
     setRpc("host_advance_session_phase", null)
     await gameService.hostAdvanceSessionPhase("s-1", "question_active")

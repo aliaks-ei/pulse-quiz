@@ -91,7 +91,15 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Unknown asset" }, 404)
   }
 
-  if (resolved.some((row) => !row.authorized)) {
+  // Every URL is signed for the configured bucket, so a row naming any other
+  // bucket cannot be served from it.
+  if (
+    resolved.some(
+      (row) =>
+        !row.authorized ||
+        (row.bucket_id !== bucket && row.bucket_id !== LEGACY_BUCKET),
+    )
+  ) {
     return jsonResponse({ error: "Not authorized for this media" }, 403)
   }
 

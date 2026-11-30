@@ -140,6 +140,20 @@ where job_key = 'purge_trashed_games';
 
 Both deletions are irreversible. Changing a window is the same kind of update, so neither the schedule nor the retention period needs a deploy.
 
+### Restoring deleted data
+
+The browser roles can only read tables. Every write goes through an RPC, and no RPC hard-deletes a quiz or a game, so a deleted quiz or game stays recoverable until the retention job takes it:
+
+```sql
+-- A quiz moved to the trash, within its 30-day window.
+update public.games set deleted_at = null where id = '<game id>';
+
+-- A game removed from the host's history. Kept until its quiz is purged.
+update public.live_sessions set deleted_at = null where id = '<session id>';
+```
+
+Saving a quiz updates its questions in place. Only a question the host removed is deleted, together with its answers.
+
 ### The media reaper
 
 Postgres cannot reach R2, so no job deletes an object. `workers/media-reaper` is a Cloudflare Cron Trigger with the bucket binding: it reads the rows marked `scheduled_for_deletion`, deletes the objects, then deletes the rows. Rows from the legacy Supabase bucket are counted and left for `npm run media:reap-orphans`.
