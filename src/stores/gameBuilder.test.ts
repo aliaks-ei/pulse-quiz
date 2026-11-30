@@ -37,7 +37,7 @@ describe("gameBuilder store", () => {
     ])
   })
 
-  it("reorders across an existing round break and removes an emptied round", () => {
+  it("restores a removed question and its round without reverting later edits", () => {
     const store = useGameBuilderStore()
     store.reset()
     const firstId = store.questions[0].id
@@ -63,9 +63,25 @@ describe("gameBuilder store", () => {
     expect(store.sections[1].intermissionSeconds).toBe(30)
     expect(store.questions.map(({ id }) => id)).toEqual([secondId, firstId])
 
-    store.removeQuestion(firstId)
+    const removedQuestion = store.questions[1]
+    const restore = store.removeQuestion(firstId)
     expect(store.sections.map(({ id }) => id)).toEqual([firstSection.id])
     expect(store.questions[0].position).toBe(0)
+
+    store.questions[0].prompt = "Edited after removal"
+    const thirdId = store.addQuestion()
+    restore?.()
+    restore?.()
+
+    expect(
+      store.sections.map(({ id, questionIds }) => [id, questionIds]),
+    ).toEqual([
+      [firstSection.id, [secondId, thirdId]],
+      ["existing-round", [firstId]],
+    ])
+    expect(store.sections[1].intermissionSeconds).toBe(30)
+    expect(store.questions[0].prompt).toBe("Edited after removal")
+    expect(store.questions[2]).toEqual({ ...removedQuestion, position: 2 })
   })
 
   it("validates default answer reveal duration", () => {
@@ -77,6 +93,12 @@ describe("gameBuilder store", () => {
       option.text = `Answer ${index + 1}`
     })
 
+    expect(store.validationIssues).toContainEqual({
+      message: "Question 1: choose the right answer.",
+      questionId: store.questions[0].id,
+      target: "correct-answer",
+    })
+    store.questions[0].correctOptionId = store.questions[0].options[0].id
     expect(store.isValid).toBe(true)
 
     store.setDefaultAnswerRevealSeconds(0)

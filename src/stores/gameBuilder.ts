@@ -38,7 +38,7 @@ function createEmptyQuestion(
     promptI18n: {},
     durationSeconds: DEFAULT_QUESTION_SECONDS,
     points,
-    correctOptionId: optionIds[0],
+    correctOptionId: "",
     media: null,
     revealMedia: null,
     revealText: "",
@@ -267,6 +267,10 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       return
     }
 
+    const question = questions.value.find(({ id }) => id === questionId)
+    const section = sections.value.find(({ questionIds }) =>
+      questionIds.includes(questionId),
+    )
     const nextSections = sections.value
       .map((section) => ({
         ...section,
@@ -275,6 +279,33 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       .filter((section) => section.questionIds.length > 0)
 
     syncStructure(nextSections, remainingQuestions)
+
+    if (!question || !section) return
+
+    return () => {
+      if (questions.value.some(({ id }) => id === questionId)) return
+
+      const restoredSections = [...sections.value]
+      const currentSectionIndex = restoredSections.findIndex(
+        ({ id }) => id === section.id,
+      )
+      if (currentSectionIndex < 0) {
+        restoredSections.splice(section.position, 0, {
+          ...section,
+          questionIds: [questionId],
+        })
+      } else {
+        const currentSection = restoredSections[currentSectionIndex]
+        const questionIds = currentSection.questionIds.slice()
+        const previousPosition = section.questionIds.indexOf(questionId)
+        questionIds.splice(previousPosition, 0, questionId)
+        restoredSections[currentSectionIndex] = {
+          ...currentSection,
+          questionIds,
+        }
+      }
+      syncStructure(restoredSections, [...questions.value, question])
+    }
   }
 
   function setDefaultQuestionPoints(points: number) {
@@ -471,25 +502,27 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     }
   }
 
-  const validationErrors = computed(() => {
+  const validationIssues = computed(() => {
     // Reactivity hook: recompute validation messages when the locale changes.
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     i18n.global.locale
-    const errors: string[] = []
+    const issues: { message: string; questionId?: string; target?: string }[] =
+      []
+    const addError = (message: string) => issues.push({ message })
 
     if (!title.value.trim()) {
-      errors.push(translate("gameBuilderView.validation.addQuizTitle"))
+      addError(translate("gameBuilderView.validation.addQuizTitle"))
     }
 
     if (!questions.value.length) {
-      errors.push(translate("gameBuilderView.validation.addQuestion"))
+      addError(translate("gameBuilderView.validation.addQuestion"))
     }
 
     if (
       defaultQuestionPoints.value < MIN_QUESTION_POINTS ||
       defaultQuestionPoints.value > MAX_QUESTION_POINTS
     ) {
-      errors.push(
+      addError(
         translate("gameBuilderView.validation.setDefaultPoints", {
           min: MIN_QUESTION_POINTS,
           max: MAX_QUESTION_POINTS,
@@ -502,7 +535,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
         MIN_SECTION_INTERMISSION_SECONDS ||
       defaultSectionIntermissionSeconds.value > MAX_SECTION_INTERMISSION_SECONDS
     ) {
-      errors.push(
+      addError(
         translate("gameBuilderView.validation.setDefaultSectionIntermission", {
           min: MIN_SECTION_INTERMISSION_SECONDS,
           max: MAX_SECTION_INTERMISSION_SECONDS,
@@ -514,7 +547,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       defaultAnswerRevealSeconds.value < MIN_ANSWER_REVEAL_SECONDS ||
       defaultAnswerRevealSeconds.value > MAX_ANSWER_REVEAL_SECONDS
     ) {
-      errors.push(
+      addError(
         translate("gameBuilderView.validation.setDefaultAnswerReveal", {
           min: MIN_ANSWER_REVEAL_SECONDS,
           max: MAX_ANSWER_REVEAL_SECONDS,
@@ -524,7 +557,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
 
     sections.value.forEach((section, index) => {
       if (!section.title.trim()) {
-        errors.push(
+        addError(
           translate("gameBuilderView.validation.addSectionTitle", {
             number: index + 1,
           }),
@@ -532,7 +565,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       }
 
       if (section.questionIds.length === 0) {
-        errors.push(
+        addError(
           translate("gameBuilderView.validation.addSectionQuestion", {
             number: index + 1,
           }),
@@ -546,7 +579,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
           section.intermissionSeconds < MIN_SECTION_INTERMISSION_SECONDS ||
           section.intermissionSeconds > MAX_SECTION_INTERMISSION_SECONDS)
       ) {
-        errors.push(
+        addError(
           translate("gameBuilderView.validation.setSectionIntermission", {
             number: index + 1,
             min: MIN_SECTION_INTERMISSION_SECONDS,
@@ -557,8 +590,11 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     })
 
     questions.value.forEach((question, index) => {
+      const addQuestionError = (target: string, message: string) =>
+        issues.push({ message, questionId: question.id, target })
       if (!question.prompt.trim()) {
-        errors.push(
+        addQuestionError(
+          "question-prompt",
           translate("gameBuilderView.validation.addQuestionText", {
             number: index + 1,
           }),
@@ -566,7 +602,8 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       }
 
       if (question.durationSeconds < 5 || question.durationSeconds > 300) {
-        errors.push(
+        addQuestionError(
+          "question-timer",
           translate("gameBuilderView.validation.setTimer", {
             number: index + 1,
           }),
@@ -577,7 +614,8 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
         question.points < MIN_QUESTION_POINTS ||
         question.points > MAX_QUESTION_POINTS
       ) {
-        errors.push(
+        addQuestionError(
+          "question-points",
           translate("gameBuilderView.validation.setPoints", {
             number: index + 1,
             min: MIN_QUESTION_POINTS,
@@ -587,7 +625,8 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       }
 
       if (question.options.length !== 4) {
-        errors.push(
+        addQuestionError(
+          "answers-heading",
           translate("gameBuilderView.validation.needsAnswers", {
             number: index + 1,
           }),
@@ -595,7 +634,8 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       }
 
       if (question.options.some((option) => !option.text.trim())) {
-        errors.push(
+        addQuestionError(
+          "empty-answer",
           translate("gameBuilderView.validation.fillAnswers", {
             number: index + 1,
           }),
@@ -607,7 +647,8 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
           (option) => option.id === question.correctOptionId,
         )
       ) {
-        errors.push(
+        addQuestionError(
+          "correct-answer",
           translate("gameBuilderView.validation.pickCorrect", {
             number: index + 1,
           }),
@@ -615,8 +656,12 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       }
     })
 
-    return errors
+    return issues
   })
+
+  const validationErrors = computed(() =>
+    validationIssues.value.map(({ message }) => message),
+  )
 
   const isValid = computed(() => {
     return validationErrors.value.length === 0
@@ -638,6 +683,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     isValid,
     hasAnyTranslation,
     validationErrors,
+    validationIssues,
     reset,
     addQuestion,
     moveQuestion,
