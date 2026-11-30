@@ -112,6 +112,8 @@ export const enManagementMessages = {
     storageQuotaError:
       "Storage quota reached: {used} MB of {limit} MB used. Remove some media first.",
     saveError: "Could not save the quiz. Try again.",
+    liveGameSaveError:
+      "This quiz is in a live game. End the game, then save your changes.",
     step1Name: "Name",
     step2Name: "Questions",
     step3Name: "Check and save",

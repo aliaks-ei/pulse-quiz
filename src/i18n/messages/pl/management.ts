@@ -114,6 +114,8 @@ export const plManagementMessages = {
     storageQuotaError:
       "Brak miejsca. Wykorzystano {used} z {limit} MB. Usuń niepotrzebne pliki i spróbuj ponownie.",
     saveError: "Nie udało się zapisać quizu. Spróbuj ponownie.",
+    liveGameSaveError:
+      "Ten quiz jest teraz w trwającej grze. Zakończ grę, a potem zapisz zmiany.",
     step1Name: "Nazwa",
     step2Name: "Pytania",
     step3Name: "Sprawdź i zapisz",

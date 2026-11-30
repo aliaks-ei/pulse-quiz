@@ -30,3 +30,9 @@ jobs:
           postgresql://postgres:postgres@127.0.0.1:54322/postgres
           --set ON_ERROR_STOP=1
           --file supabase/tests/retention_jobs.sql
+      - name: Assert a game plays fairly and keeps its history
+        run: >-
+          psql
+          postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          --set ON_ERROR_STOP=1
+          --file supabase/tests/game_flow.sql
