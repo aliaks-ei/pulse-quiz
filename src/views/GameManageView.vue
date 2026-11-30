@@ -259,7 +259,7 @@ async function deleteTemplate() {
               }}
             </Button>
 
-            <details class="relative">
+            <details data-menu class="relative">
               <summary
                 class="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-[0.75rem] border-2 border-field bg-white px-4 font-bold text-foreground hover:bg-secondary [&::-webkit-details-marker]:hidden"
               >

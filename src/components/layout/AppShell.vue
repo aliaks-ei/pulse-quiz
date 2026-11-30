@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import {
-  onClickOutside,
-  useEventListener,
-  useResizeObserver,
-} from "@vueuse/core"
+import { useEventListener, useResizeObserver } from "@vueuse/core"
 import { ChevronDown } from "lucide-vue-next"
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
@@ -46,11 +42,21 @@ router.beforeEach(() => {
 router.afterEach(endNavigation)
 router.onError(endNavigation)
 router.isReady().then(endNavigation, endNavigation)
-const accountMenu = ref<HTMLDetailsElement | null>(null)
-onClickOutside(accountMenu, () => accountMenu.value?.removeAttribute("open"))
+// Every <details data-menu> dropdown closes on outside click, Escape, or navigation.
+function closeMenus(target?: EventTarget | null) {
+  document
+    .querySelectorAll<HTMLDetailsElement>("details[data-menu][open]")
+    .forEach((menu) => {
+      if (!(target instanceof Node && menu.contains(target))) menu.open = false
+    })
+}
+useEventListener(document, "pointerdown", (event) => closeMenus(event.target))
+useEventListener(document, "keydown", (event) => {
+  if (event.key === "Escape") closeMenus()
+})
 watch(
   () => route.fullPath,
-  () => accountMenu.value?.removeAttribute("open"),
+  () => closeMenus(),
 )
 // Players joining a game never need the host links.
 const isPlayerRoute = computed(() => route.path.startsWith("/join"))
@@ -154,7 +160,7 @@ function signOutFromMenu(close: () => void) {
                 >
                   {{ t("nav.myQuizzes") }}
                 </RouterLink>
-                <details ref="accountMenu" class="group relative">
+                <details data-menu class="group relative">
                   <summary
                     :class="
                       cn(
