@@ -6,6 +6,7 @@ import { useRouter } from "vue-router"
 
 import { getUserFacingError } from "@/lib/userFacingError"
 import ConnectionIndicator from "@/components/play/ConnectionIndicator.vue"
+import EndGameControl from "@/components/play/EndGameControl.vue"
 import FinalResultsPanel from "@/components/play/FinalResultsPanel.vue"
 import GameplayTransition from "@/components/play/GameplayTransition.vue"
 import HostControls from "@/components/play/HostControls.vue"
@@ -483,7 +484,15 @@ async function playAgain() {
         @advance="advancePhase"
         @pause="pauseSession"
         @resume="resumeSession"
-      />
+      >
+        <template v-if="sessionStore.session" #leading>
+          <EndGameControl
+            :session-id="sessionStore.session.id"
+            :game-id="sessionStore.game?.id ?? null"
+            @error="actionError = $event"
+          />
+        </template>
+      </HostControls>
     </div>
   </div>
 </template>

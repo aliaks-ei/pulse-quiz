@@ -90,6 +90,7 @@ export const plMarketingMessages = {
   lobbyView: {
     startError: "Nie udało się rozpocząć gry. Spróbuj ponownie.",
     waitingRoom: "Czekamy na graczy",
+    leave: "Wyjdź",
     joinTitle: "Dołącz do gry na telefonie",
     stepWebsite: "Otwórz tę stronę:",
     stepCode: "Wpisz ten kod:",

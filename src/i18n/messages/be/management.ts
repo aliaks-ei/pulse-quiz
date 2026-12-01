@@ -1,31 +1,4 @@
 export const beManagementMessages = {
-  builder: {
-    translations: {
-      primaryShort: "Асноўная",
-      bulkTranslate: "Перакласці на {label}",
-      bulkRetranslate: "Абнавіць састарэлыя ({count})",
-      bulkEmpty: "Перакласці пустыя ({count})",
-      bulkAllDone: "Усё перакладзена",
-      placeholderFallback:
-        "Пуста. Гульцы ўбачаць тэкст на мове {primaryLabel}.",
-      primaryPicker: "Мова гэтага квіза",
-      primaryPickerLockedTooltip:
-        "Спачатку выдаліце пераклады, каб змяніць мову гэтага квіза",
-      staleBadge: "Трэба абнавіць",
-      staleDiffPreviousSource: "Пры перакладзе",
-      staleDiffCurrentSource: "Цяпер",
-      modalTitle: "Пераклад на {label}",
-      modalProgress: "Перакладаем {completed} з {total}...",
-      modalErrorOpenai: "Пераклад не атрымаўся. Паспрабуйце праз хвіліну.",
-      modalErrorRateLimit:
-        "Занадта шмат перакладаў адразу. Паспрабуйце праз некалькі хвілін.",
-      modalRetry: "Паспрабаваць зноў",
-      modalClose: "Закрыць",
-      clearLocale: "Ачысціць гэту мову",
-      clearLocaleConfirm:
-        "Выдаліць усе пераклады {label}? Пазней можна зноў запусціць AI-пераклад.",
-    },
-  },
   libraryView: {
     kicker: "Мае квізы",
     title: "Мае квізы",
@@ -124,8 +97,6 @@ export const beManagementMessages = {
     quizTitleHint: "Напрыклад: Музыка 60-х",
     toQuestions: "Далей: напішыце пытанні",
     moreSettings: "Іншыя налады",
-    translatingBanner: "Вы пішаце версію квіза на мове: {language}.",
-    backToPrimary: "Вярнуцца да мовы: {language}",
     yourQuestions: "Вашы пытанні",
     questions: "Пытанні",
     goToQuestion: "Перайсці да пытання",
@@ -137,8 +108,6 @@ export const beManagementMessages = {
     answerPlaceholder: "Увядзіце адказ {letter}",
     questionCount: "{count} пытанне | {count} пытанні | {count} пытанняў",
     reviewQuestions: "Праверыць пытанні",
-    questionInProgress: "У працы",
-    questionReady: "Гатова",
     backToQuizName: "Назад да назвы віктарыны",
     answersTitle: "Адказы",
     correctAnswer: "Верны",
@@ -158,6 +127,7 @@ export const beManagementMessages = {
     undoRemoval: "Скасаваць выдаленне",
     markCorrect: "Адзначыць адказ {letter} як правільны",
     untitledQuestion: "Новае пытанне",
+    removeQuestionNumber: "Выдаліць пытанне {number}",
     answerNote: "Тлумачэнне да адказу (неабавязкова)",
     revealNotePlaceholder: "Увядзіце тлумачэнне, якое з’явіцца пасля адказу",
     revealOptional: "Неабавязкова",
@@ -206,13 +176,12 @@ export const beManagementMessages = {
       "Колькі секунд ачкі відаць на тэлевізары паміж раўндамі",
     defaultSectionIntermissionBody:
       "Для кожнага раўнда гэта можна змяніць вышэй.",
-    languagesTitle: "Іншыя мовы",
-    languagesBody:
-      "Гульцы бачаць квіз на выбранай мове. Выберыце мову, каб напісаць або перакласці квіз.",
     afterSave:
       "Пасля захавання можна пачаць гульню або спачатку паспрабаваць квіз самастойна.",
     loadError: "Не ўдалося адкрыць гэты квіз. Паспрабуйце зноў.",
     uploadError: "Не ўдалося загрузіць малюнак. Паспрабуйце іншы.",
+    heicConvertError:
+      "Не ўдалося прачытаць фота HEIC. Захавайце яго як JPEG і паспрабуйце зноў.",
     storageWarning: "Вашы малюнкі займаюць {used} МБ з {limit} МБ.",
     removeMediaError: "Не ўдалося прыбраць малюнак. Паспрабуйце зноў.",
     validation: {

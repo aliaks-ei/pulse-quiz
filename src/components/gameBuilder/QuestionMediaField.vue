@@ -142,7 +142,7 @@ watch(
         ref="fileInput"
         type="file"
         hidden
-        accept="image/*,video/*,audio/*"
+        accept="image/*,.heic,.heif,video/*,audio/*"
         :disabled="busy"
         @change="emit('select', $event)"
       />

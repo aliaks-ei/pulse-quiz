@@ -1,30 +1,4 @@
 export const plManagementMessages = {
-  builder: {
-    translations: {
-      primaryShort: "Główny",
-      bulkTranslate: "Przetłumacz na {label}",
-      bulkRetranslate: "Przetłumacz nieaktualne ({count})",
-      bulkEmpty: "Przetłumacz puste ({count})",
-      bulkAllDone: "Wszystko przetłumaczone",
-      placeholderFallback:
-        "Puste. Gracze zobaczą tekst w języku {primaryLabel}.",
-      primaryPicker: "Język tego quizu",
-      primaryPickerLockedTooltip:
-        "Najpierw usuń tłumaczenia, aby zmienić język tego quizu",
-      staleBadge: "Do poprawy",
-      staleDiffPreviousSource: "W chwili tłumaczenia",
-      staleDiffCurrentSource: "Obecnie",
-      modalTitle: "Tłumaczenie na {label}",
-      modalProgress: "Tłumaczenie {completed} z {total}...",
-      modalErrorOpenai: "Tłumaczenie się nie udało. Spróbuj za minutę.",
-      modalErrorRateLimit: "Za dużo tłumaczeń naraz. Spróbuj za kilka minut.",
-      modalRetry: "Spróbuj ponownie",
-      modalClose: "Zamknij",
-      clearLocale: "Wyczyść ten język",
-      clearLocaleConfirm:
-        "Usunąć wszystkie tłumaczenia {label}? Możesz później ponownie uruchomić tłumaczenie AI.",
-    },
-  },
   libraryView: {
     kicker: "Moje quizy",
     title: "Moje quizy",
@@ -125,8 +99,6 @@ export const plManagementMessages = {
     quizTitleHint: "Na przykład: Muzyka lat 60.",
     toQuestions: "Dalej: napisz pytania",
     moreSettings: "Więcej ustawień",
-    translatingBanner: "Piszesz wersję quizu w języku: {language}.",
-    backToPrimary: "Wróć do języka: {language}",
     yourQuestions: "Twoje pytania",
     questions: "Pytania",
     goToQuestion: "Przejdź do pytania",
@@ -138,8 +110,6 @@ export const plManagementMessages = {
     answerPlaceholder: "Wpisz odpowiedź {letter}",
     questionCount: "{count} pytanie | {count} pytania | {count} pytań",
     reviewQuestions: "Sprawdź pytania",
-    questionInProgress: "W trakcie",
-    questionReady: "Gotowe",
     backToQuizName: "Wróć do nazwy quizu",
     answersTitle: "Odpowiedzi",
     correctAnswer: "Dobra",
@@ -159,6 +129,7 @@ export const plManagementMessages = {
     undoRemoval: "Cofnij usunięcie",
     markCorrect: "Zaznacz odpowiedź {letter} jako poprawną",
     untitledQuestion: "Nowe pytanie",
+    removeQuestionNumber: "Usuń pytanie {number}",
     answerNote: "Notatka po odpowiedzi (opcjonalna)",
     revealNotePlaceholder: "Wpisz notatkę wyświetlaną po odpowiedzi",
     revealOptional: "Opcjonalnie",
@@ -207,13 +178,12 @@ export const plManagementMessages = {
       "Ile sekund wyniki są na telewizorze między rundami",
     defaultSectionIntermissionBody:
       "Możesz to zmienić dla każdej rundy powyżej.",
-    languagesTitle: "Inne języki",
-    languagesBody:
-      "Gracze widzą quiz w wybranym języku. Wybierz język, aby napisać albo przetłumaczyć quiz.",
     afterSave:
       "Po zapisaniu możesz rozpocząć grę albo najpierw wypróbować quiz samodzielnie.",
     loadError: "Nie udało się otworzyć tego quizu. Spróbuj ponownie.",
     uploadError: "Nie udało się wysłać obrazka. Spróbuj innego.",
+    heicConvertError:
+      "Nie udało się odczytać zdjęcia HEIC. Zapisz je jako JPEG i spróbuj ponownie.",
     storageWarning: "Twoje obrazki zajmują {used} MB z {limit} MB.",
     removeMediaError: "Nie udało się usunąć obrazka. Spróbuj ponownie.",
     validation: {
