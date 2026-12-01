@@ -404,10 +404,9 @@ async function deleteTemplate() {
                           : 'border-warm-border'
                       "
                     >
-                      <AnswerMark
-                        :index="optionIndex"
-                        class="mt-0.5 text-base"
-                      />
+                      <span class="choice-control">
+                        <AnswerMark :index="optionIndex" class="text-base" />
+                      </span>
                       <span
                         class="whitespace-pre-line [overflow-wrap:anywhere]"
                         >{{ localizedOptionText(option) }}</span

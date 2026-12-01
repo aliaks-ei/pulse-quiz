@@ -169,6 +169,16 @@
 }
 
 @layer components {
+  /* Holds a radio, checkbox or marker as tall as one line of the text beside
+     it, so the control stays centred on the first line however the label
+     wraps. */
+  .choice-control {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    height: 1lh;
+  }
+
   /* Kept for the views that still reference it; it no longer draws dots. */
   .stage-grid {
     display: none;

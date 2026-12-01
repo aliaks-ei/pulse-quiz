@@ -88,6 +88,7 @@ export const ruMarketingMessages = {
   lobbyView: {
     startError: "Не удалось начать игру. Попробуйте ещё раз.",
     waitingRoom: "Ждём игроков",
+    leave: "Выйти",
     joinTitle: "Войдите в игру с телефона",
     stepWebsite: "Откройте этот сайт:",
     stepCode: "Введите этот код:",

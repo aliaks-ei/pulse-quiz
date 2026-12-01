@@ -8,14 +8,12 @@ import {
   Check,
   ChevronDown,
   Plus,
+  X,
 } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 
-import LanguageTabStrip from "@/components/gameBuilder/LanguageTabStrip.vue"
 import QuestionMediaField from "@/components/gameBuilder/QuestionMediaField.vue"
-import PrimaryLocalePicker from "@/components/gameBuilder/PrimaryLocalePicker.vue"
-import TranslationModal from "@/components/gameBuilder/TranslationModal.vue"
 import PageShell from "@/components/layout/PageShell.vue"
 import AnswerMark from "@/components/play/AnswerMark.vue"
 import Button from "@/components/ui/Button.vue"
@@ -25,12 +23,7 @@ import SelectField from "@/components/ui/SelectField.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
 import StepProgress from "@/components/ui/StepProgress.vue"
 import Textarea from "@/components/ui/Textarea.vue"
-import {
-  appLocaleOptions,
-  getAppLocaleOption,
-  type AppLocale,
-} from "@/i18n/locale"
-import { computeSourceHash } from "@/lib/localized"
+import { convertHeicToJpeg, isHeicFile } from "@/lib/heicImage"
 import { detectMediaKind } from "@/lib/mediaKind"
 import { readMediaDimensions } from "@/lib/mediaDimensions"
 import { getUserFacingError } from "@/lib/userFacingError"
@@ -41,9 +34,7 @@ import {
   MAX_QUESTION_POINTS,
   MIN_ANSWER_REVEAL_SECONDS,
   MIN_QUESTION_POINTS,
-  type LocalizedText,
   type QuestionMedia,
-  type QuestionOption,
 } from "@/types/domain"
 
 const store = useGameBuilderStore()
@@ -59,18 +50,10 @@ const questionHeading = ref<HTMLHeadingElement | null>(null)
 const questionPrompt = ref<HTMLElement | null>(null)
 const questionSettings = ref<HTMLDetailsElement | null>(null)
 const answerLetters = ["A", "B", "C", "D"]
-const activeQuestionNeedsWork = computed(() =>
-  store.validationIssues.some(
-    ({ questionId }) => questionId === activeQuestionId.value,
-  ),
-)
 const pendingRemoval = ref<{ id: string; name: string } | null>(null)
 const removedQuestion = ref<{ id: string; restore: () => void } | null>(null)
 const mediaPending = ref(new Set<string>())
 type MediaField = "media" | "revealMedia"
-const translationModalOpen = ref(false)
-const translationDisplayTotal = ref(0)
-const translationItems = ref<Array<{ id: string; text: string }>>([])
 const localPreviews = ref<
   Record<string, Partial<Record<MediaField, QuestionMedia>>>
 >({})
@@ -164,201 +147,15 @@ function editQuestionIssue(id: string, target: string) {
   void selectQuestion(id, target)
 }
 
-const isPrimaryLocaleActive = computed(
-  () => store.activeLocale === store.primaryLocale,
-)
-const activeLocaleLabel = computed(
-  () => getAppLocaleOption(store.activeLocale).shortLabel,
-)
-const primaryLocaleLabel = computed(
-  () => getAppLocaleOption(store.primaryLocale).shortLabel,
-)
-const fallbackPlaceholder = computed(() =>
-  t("builder.translations.placeholderFallback", {
-    primaryLabel: primaryLocaleLabel.value,
-  }),
-)
-const localizedGameTitle = computed({
-  get() {
-    if (isPrimaryLocaleActive.value) return store.title
-    return store.titleI18n[store.activeLocale]?.text ?? ""
-  },
-  set(value: string) {
-    if (isPrimaryLocaleActive.value) {
-      store.title = value
-      return
-    }
-
-    store.titleI18n = {
-      ...store.titleI18n,
-      [store.activeLocale]: {
-        text: value,
-        sourceHash: store.titleI18n[store.activeLocale]?.sourceHash ?? "",
-      },
-    }
-  },
-})
-const activeQuestionPrompt = computed({
-  get() {
-    if (!activeQuestion.value) return ""
-    if (isPrimaryLocaleActive.value) return activeQuestion.value.prompt
-    return activeQuestion.value.promptI18n[store.activeLocale]?.text ?? ""
-  },
-  set(value: string) {
-    if (!activeQuestion.value) return
-    if (isPrimaryLocaleActive.value) {
-      activeQuestion.value.prompt = value
-      return
-    }
-
-    activeQuestion.value.promptI18n = {
-      ...activeQuestion.value.promptI18n,
-      [store.activeLocale]: {
-        text: value,
-        sourceHash:
-          activeQuestion.value.promptI18n[store.activeLocale]?.sourceHash ?? "",
-      },
-    }
-  },
-})
-const activeQuestionRevealText = computed({
-  get() {
-    if (!activeQuestion.value) return ""
-    if (isPrimaryLocaleActive.value)
-      return activeQuestion.value.revealText ?? ""
-    return activeQuestion.value.revealTextI18n[store.activeLocale]?.text ?? ""
-  },
-  set(value: string) {
-    if (!activeQuestion.value) return
-    if (isPrimaryLocaleActive.value) {
-      activeQuestion.value.revealText = value
-      return
-    }
-
-    activeQuestion.value.revealTextI18n = {
-      ...activeQuestion.value.revealTextI18n,
-      [store.activeLocale]: {
-        text: value,
-        sourceHash:
-          activeQuestion.value.revealTextI18n[store.activeLocale]?.sourceHash ??
-          "",
-      },
-    }
-  },
-})
-
 const revealPreview = computed(() => previewMedia("revealMedia"))
 const revealSummary = computed(() => {
   const hasMedia = Boolean(revealPreview.value)
-  const hasNote = Boolean(activeQuestionRevealText.value.trim())
+  const hasNote = Boolean(activeQuestion.value?.revealText?.trim())
   if (hasMedia && hasNote) return t("gameBuilderView.revealMediaAndNote")
   if (hasMedia) return t("gameBuilderView.revealMediaAttached")
   if (hasNote) return t("gameBuilderView.revealNoteAdded")
   return t("gameBuilderView.revealOptional")
 })
-
-type LocaleStat = {
-  emptyQuestions: number
-  staleCount: number
-  pendingItems: Array<{ id: string; text: string }>
-}
-
-const localeStats = computed(() => {
-  const primary = store.primaryLocale
-  const locales = appLocaleOptions
-    .map((option) => option.code)
-    .filter((code) => code !== primary)
-
-  const stats = Object.fromEntries(
-    locales.map((locale) => [
-      locale,
-      {
-        emptyQuestions: 0,
-        staleCount: 0,
-        pendingItems: [] as Array<{ id: string; text: string }>,
-      },
-    ]),
-  ) as Record<AppLocale, LocaleStat>
-  const emptyTracker = Object.fromEntries(
-    locales.map((locale) => [locale, new Set<string>()]),
-  ) as Record<AppLocale, Set<string>>
-
-  function consider(
-    fieldId: string,
-    text: string,
-    pickEntry: (locale: AppLocale) => LocalizedText | null | undefined,
-    questionId?: string,
-  ) {
-    if (!text.trim()) return
-    const currentHash = computeSourceHash(text)
-
-    for (const locale of locales) {
-      const entry = pickEntry(locale)
-      if (!entry?.text) {
-        stats[locale].pendingItems.push({ id: fieldId, text })
-        if (questionId) emptyTracker[locale].add(questionId)
-      } else if (entry.sourceHash && entry.sourceHash !== currentHash) {
-        stats[locale].pendingItems.push({ id: fieldId, text })
-        stats[locale].staleCount += 1
-      }
-    }
-  }
-
-  consider("game:title", store.title, (locale) => store.titleI18n[locale])
-
-  for (const question of store.questions) {
-    consider(
-      `question:${question.id}:prompt`,
-      question.prompt,
-      (locale) => question.promptI18n[locale],
-      question.id,
-    )
-    consider(
-      `question:${question.id}:reveal`,
-      question.revealText ?? "",
-      (locale) => question.revealTextI18n[locale],
-      question.id,
-    )
-    for (const option of question.options) {
-      consider(
-        `option:${question.id}:${option.id}`,
-        option.text,
-        (locale) => option.textI18n[locale],
-        question.id,
-      )
-    }
-  }
-
-  for (const locale of locales) {
-    stats[locale].emptyQuestions = emptyTracker[locale].size
-  }
-
-  return stats
-})
-
-function localeRecord<T>(map: (stat: LocaleStat) => T, fallback: T) {
-  return Object.fromEntries(
-    appLocaleOptions.map((option) => [
-      option.code,
-      localeStats.value[option.code]
-        ? map(localeStats.value[option.code])
-        : fallback,
-    ]),
-  ) as Record<AppLocale, T>
-}
-
-const pendingItemByLocale = computed(() =>
-  localeRecord((stat) => stat.pendingItems.length, 0),
-)
-const emptyByLocale = computed(() =>
-  localeRecord((stat) => stat.emptyQuestions, 0),
-)
-const staleCountByLocale = computed(() =>
-  localeRecord((stat) => stat.staleCount, 0),
-)
-const staleByLocale = computed(() =>
-  localeRecord((stat) => stat.staleCount > 0, false),
-)
 
 const STORAGE_WARNING_RATIO = 0.8
 
@@ -463,23 +260,28 @@ async function replaceMedia(
   event: Event,
 ) {
   const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
+  const picked = input.files?.[0]
   input.value = ""
-  if (!file || mediaBusy(questionId, field)) return
+  if (!picked || mediaBusy(questionId, field)) return
 
   mediaError.value = null
   const key = `${questionId}:${field}`
+  mediaPending.value.add(key)
+  let file: File
   try {
+    // Browsers other than Safari cannot show HEIC, so iPhone photos are
+    // stored as JPEG.
+    file = isHeicFile(picked) ? await convertHeicToJpeg(picked) : picked
     validateQuestionMediaFile(file)
   } catch (error) {
     mediaError.value = {
       key,
       message: getUserFacingError(error, "gameBuilderView.uploadError"),
     }
+    mediaPending.value.delete(key)
     return
   }
 
-  mediaPending.value.add(key)
   const previewUrl = URL.createObjectURL(file)
   try {
     const kind = detectMediaKind(file)
@@ -542,50 +344,6 @@ function updateCorrectOption(questionIndex: number, optionId: string) {
   store.questions[questionIndex].correctOptionId = optionId
 }
 
-function optionText(option: QuestionOption) {
-  if (isPrimaryLocaleActive.value) return option.text
-  return option.textI18n[store.activeLocale]?.text ?? ""
-}
-
-function updateOptionText(option: QuestionOption, value: string) {
-  if (isPrimaryLocaleActive.value) {
-    option.text = value
-    return
-  }
-
-  option.textI18n = {
-    ...option.textI18n,
-    [store.activeLocale]: {
-      text: value,
-      sourceHash: option.textI18n[store.activeLocale]?.sourceHash ?? "",
-    },
-  }
-}
-
-function startTranslation() {
-  if (!store.id) return
-  const stats = localeStats.value[store.activeLocale]
-  const pending = stats?.pendingItems ?? []
-  if (!pending.length) return
-  translationDisplayTotal.value =
-    stats?.staleCount || stats?.emptyQuestions || 0
-  translationItems.value = pending
-  translationModalOpen.value = true
-}
-
-function clearActiveLocale() {
-  const label = activeLocaleLabel.value
-  if (
-    window.confirm(
-      t("builder.translations.clearLocaleConfirm", {
-        label,
-      }),
-    )
-  ) {
-    store.clearTranslation(store.activeLocale)
-  }
-}
-
 function previewMedia(field: MediaField) {
   const question = activeQuestion.value
   return question
@@ -608,15 +366,12 @@ function updateManualQuestionAdvance(event: Event) {
   store.setManualQuestionAdvance(target.checked)
 }
 
-function askToRemoveQuestion() {
-  const question = activeQuestion.value
+function askToRemoveQuestion(id = activeQuestionId.value) {
+  const question = store.questions.find((candidate) => candidate.id === id)
   if (!question) return
   pendingRemoval.value = {
     id: question.id,
-    name:
-      activeQuestionPrompt.value.trim() ||
-      question.prompt.trim() ||
-      t("gameBuilderView.untitledQuestion"),
+    name: question.prompt.trim() || t("gameBuilderView.untitledQuestion"),
   }
 }
 
@@ -627,9 +382,10 @@ function removeActiveQuestion() {
   const index = store.questions.findIndex(({ id }) => id === pending.id)
   if (index < 0 || store.questions.length <= 1 || mediaBusy(pending.id)) return
   const neighbor = store.questions[index + 1] ?? store.questions[index - 1]
+  const wasActive = pending.id === activeQuestionId.value
   const restore = store.removeQuestion(pending.id)
   if (restore) removedQuestion.value = { id: pending.id, restore }
-  void selectQuestion(neighbor.id, "question-heading")
+  if (wasActive) void selectQuestion(neighbor.id, "question-heading")
 }
 
 function undoQuestionRemoval() {
@@ -733,28 +489,6 @@ function updateQuestionPoints(event: Event) {
         :label="t(`gameBuilderView.step${step}Name`)"
       />
 
-      <p
-        v-if="!isPrimaryLocaleActive"
-        class="notice notice-info mt-4 flex-wrap items-center"
-      >
-        <span class="flex-1">
-          {{
-            t("gameBuilderView.translatingBanner", {
-              language: activeLocaleLabel,
-            })
-          }}
-        </span>
-        <Button
-          size="sm"
-          variant="secondary"
-          @click="store.activeLocale = store.primaryLocale"
-        >
-          {{
-            t("gameBuilderView.backToPrimary", { language: primaryLocaleLabel })
-          }}
-        </Button>
-      </p>
-
       <!-- Step 1: name -->
       <section
         v-if="step === 1"
@@ -776,36 +510,12 @@ function updateQuestionPoints(event: Event) {
           </p>
           <Input
             id="quiz-title"
-            v-model="localizedGameTitle"
+            v-model="store.title"
             aria-describedby="quiz-title-hint"
-            :placeholder="isPrimaryLocaleActive ? '' : fallbackPlaceholder"
           />
         </div>
 
-        <details
-          class="group rounded-[0.85rem] border-2 border-warm-border bg-white"
-        >
-          <summary
-            class="flex min-h-13 cursor-pointer list-none items-center gap-2 px-4 font-bold text-foreground [&::-webkit-details-marker]:hidden"
-          >
-            {{ t("gameBuilderView.moreSettings") }}
-            <ChevronDown
-              class="ml-auto size-5 transition group-open:rotate-180"
-              aria-hidden="true"
-            />
-          </summary>
-          <div class="px-4 pb-4">
-            <PrimaryLocalePicker
-              :primary-locale="store.primaryLocale"
-              :locked="store.hasAnyTranslation"
-              @change="store.setPrimaryLocale"
-            />
-          </div>
-        </details>
-
-        <div
-          class="flex flex-wrap justify-end gap-3 border-t-2 border-warm-border pt-5"
-        >
+        <div class="flex flex-wrap justify-end gap-3">
           <Button size="lg" @click="step = 2">
             {{ t("gameBuilderView.toQuestions") }}
             <ArrowRight class="size-5" aria-hidden="true" />
@@ -864,15 +574,16 @@ function updateQuestionPoints(event: Event) {
               <li
                 v-for="(question, index) in nearbyQuestions"
                 :key="question.id"
+                class="group/item relative flex items-stretch rounded-[0.6rem] border-2"
+                :class="
+                  question.id === activeQuestion.id
+                    ? 'border-primary bg-secondary'
+                    : 'border-transparent hover:bg-muted'
+                "
               >
                 <button
                   type="button"
-                  class="flex min-h-12 w-full items-start gap-2 rounded-[0.6rem] border-2 px-2 py-2 text-left font-bold leading-snug focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  :class="
-                    question.id === activeQuestion.id
-                      ? 'border-primary bg-secondary'
-                      : 'border-transparent hover:bg-muted'
-                  "
+                  class="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-[0.45rem] py-2 pr-1 pl-2 text-left font-bold leading-snug focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   :aria-current="
                     question.id === activeQuestion.id ? 'step' : undefined
                   "
@@ -894,6 +605,20 @@ function updateQuestionPoints(event: Event) {
                     }}
                   </span>
                 </button>
+                <button
+                  v-if="store.questions.length > 1"
+                  type="button"
+                  class="m-1 grid size-10 shrink-0 place-items-center self-center rounded-md text-[color:var(--text-muted)] hover:bg-danger-surface hover:text-destructive focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
+                  :disabled="mediaBusy(question.id)"
+                  :aria-label="
+                    t('gameBuilderView.removeQuestionNumber', {
+                      number: firstVisibleQuestion + index + 1,
+                    })
+                  "
+                  @click="askToRemoveQuestion(question.id)"
+                >
+                  <X class="size-5" aria-hidden="true" />
+                </button>
               </li>
             </ol>
           </nav>
@@ -903,7 +628,7 @@ function updateQuestionPoints(event: Event) {
             aria-labelledby="question-heading"
             class="question-editor panel grid min-w-0 content-start gap-5 px-4 sm:px-5 md:px-6"
           >
-            <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
               <h2
                 id="question-heading"
                 ref="questionHeading"
@@ -917,23 +642,6 @@ function updateQuestionPoints(event: Event) {
                   })
                 }}
               </h2>
-              <span
-                class="text-sm font-bold"
-                role="status"
-                :class="
-                  activeQuestionNeedsWork
-                    ? 'text-warning-text'
-                    : 'text-success-text'
-                "
-              >
-                {{
-                  t(
-                    activeQuestionNeedsWork
-                      ? "gameBuilderView.questionInProgress"
-                      : "gameBuilderView.questionReady",
-                  )
-                }}
-              </span>
             </div>
 
             <div
@@ -962,13 +670,9 @@ function updateQuestionPoints(event: Event) {
                 </label>
                 <Textarea
                   id="question-prompt"
-                  v-model="activeQuestionPrompt"
+                  v-model="activeQuestion.prompt"
                   :rows="2"
-                  :placeholder="
-                    isPrimaryLocaleActive
-                      ? t('gameBuilderView.questionPlaceholder')
-                      : fallbackPlaceholder
-                  "
+                  :placeholder="t('gameBuilderView.questionPlaceholder')"
                 />
               </div>
               <QuestionMediaField
@@ -1031,28 +735,23 @@ function updateQuestionPoints(event: Event) {
                     </span>
                     <AnswerMark
                       :index="optionIndex"
-                      class="min-h-[48px] w-full flex-col justify-center gap-1! px-1!"
+                      class="min-h-[48px] justify-center"
                       aria-hidden="true"
                     />
                   </label>
                   <div
                     class="answer-text grid min-w-0"
-                    :data-answer="optionText(option)"
+                    :data-answer="option.text"
                   >
                     <Textarea
                       :id="`answer-${option.id}`"
+                      v-model="option.text"
                       class="answer-textarea min-h-[48px] resize-none overflow-hidden px-2.5! py-2!"
                       :rows="1"
-                      :model-value="optionText(option)"
                       :placeholder="
-                        isPrimaryLocaleActive
-                          ? t('gameBuilderView.answerPlaceholder', {
-                              letter: answerLetters[optionIndex],
-                            })
-                          : fallbackPlaceholder
-                      "
-                      @update:model-value="
-                        updateOptionText(option, $event ?? '')
+                        t('gameBuilderView.answerPlaceholder', {
+                          letter: answerLetters[optionIndex],
+                        })
                       "
                     />
                   </div>
@@ -1079,143 +778,142 @@ function updateQuestionPoints(event: Event) {
               </div>
             </fieldset>
 
-            <details
-              :key="activeQuestion.id"
-              class="group border-t border-warm-border"
-            >
-              <summary
-                class="flex min-h-[52px] cursor-pointer list-none items-center gap-2 rounded-md py-2 font-extrabold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+            <div class="grid">
+              <details
+                :key="activeQuestion.id"
+                class="group border-t-2 border-warm-border"
               >
-                <span>{{ t("gameBuilderView.afterAnswer") }}</span>
-                <span
-                  class="ml-auto flex min-w-0 items-center gap-2 text-sm font-semibold leading-tight text-muted-foreground"
+                <summary
+                  class="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-md py-2 font-bold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
                 >
-                  <img
-                    v-if="
-                      revealPreview?.kind === 'image' && revealPreview.publicUrl
-                    "
-                    :src="revealPreview.publicUrl"
-                    alt=""
-                    loading="lazy"
-                    class="hidden h-8 w-6 shrink-0 rounded object-cover min-[360px]:block group-open:hidden"
+                  <span>{{ t("gameBuilderView.afterAnswer") }}</span>
+                  <span
+                    class="ml-auto flex min-w-0 items-center gap-2 text-sm font-semibold leading-tight text-muted-foreground"
+                  >
+                    <img
+                      v-if="
+                        revealPreview?.kind === 'image' &&
+                        revealPreview.publicUrl
+                      "
+                      :src="revealPreview.publicUrl"
+                      alt=""
+                      loading="lazy"
+                      class="hidden h-8 w-6 shrink-0 rounded object-cover min-[360px]:block group-open:hidden"
+                    />
+                    {{ revealSummary }}
+                  </span>
+                  <ChevronDown
+                    class="size-5 shrink-0 group-open:rotate-180"
+                    aria-hidden="true"
                   />
-                  {{ revealSummary }}
-                </span>
-                <ChevronDown
-                  class="size-5 shrink-0 group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div class="reveal-fields grid min-w-0 items-start gap-4 pt-2">
-                <QuestionMediaField
-                  :title="t('gameBuilderView.revealMediaTitle')"
-                  :media="revealPreview"
-                  :has-media="Boolean(activeQuestion.revealMedia)"
-                  :busy="mediaBusy(activeQuestion.id, 'revealMedia')"
-                  :error="mediaErrorFor(activeQuestion.id, 'revealMedia')"
-                  :add-label="t('gameBuilderView.addRevealMedia')"
-                  :preview-alt="t('gameBuilderView.revealMediaPreviewAlt')"
-                  @select="
-                    replaceMedia(activeQuestion.id, 'revealMedia', $event)
-                  "
-                  @remove="removeMedia(activeQuestion.id, 'revealMedia')"
-                />
-                <div class="grid min-w-0 gap-2">
-                  <label for="reveal-text" class="field-label">
-                    {{ t("gameBuilderView.answerNote") }}
-                  </label>
-                  <Textarea
-                    id="reveal-text"
-                    v-model="activeQuestionRevealText"
-                    :rows="2"
-                    :placeholder="
-                      isPrimaryLocaleActive
-                        ? t('gameBuilderView.revealNotePlaceholder')
-                        : fallbackPlaceholder
+                </summary>
+                <div class="reveal-fields grid min-w-0 items-start gap-4 pb-4">
+                  <QuestionMediaField
+                    :title="t('gameBuilderView.revealMediaTitle')"
+                    :media="revealPreview"
+                    :has-media="Boolean(activeQuestion.revealMedia)"
+                    :busy="mediaBusy(activeQuestion.id, 'revealMedia')"
+                    :error="mediaErrorFor(activeQuestion.id, 'revealMedia')"
+                    :add-label="t('gameBuilderView.addRevealMedia')"
+                    :preview-alt="t('gameBuilderView.revealMediaPreviewAlt')"
+                    @select="
+                      replaceMedia(activeQuestion.id, 'revealMedia', $event)
                     "
+                    @remove="removeMedia(activeQuestion.id, 'revealMedia')"
                   />
+                  <div class="grid min-w-0 gap-2">
+                    <label for="reveal-text" class="field-label">
+                      {{ t("gameBuilderView.answerNote") }}
+                    </label>
+                    <Textarea
+                      id="reveal-text"
+                      v-model="activeQuestion.revealText"
+                      :rows="2"
+                      :placeholder="t('gameBuilderView.revealNotePlaceholder')"
+                    />
+                  </div>
                 </div>
-              </div>
-            </details>
+              </details>
 
-            <details
-              ref="questionSettings"
-              :key="activeQuestion.id"
-              class="group border-y-2 border-warm-border"
-            >
-              <summary
-                class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-md py-2 font-bold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+              <details
+                ref="questionSettings"
+                :key="activeQuestion.id"
+                class="group border-y-2 border-warm-border"
               >
-                {{ t("gameBuilderView.questionSettings") }}
-                <ChevronDown
-                  class="size-5 shrink-0 group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div class="grid gap-4 pb-4">
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <label class="grid gap-1.5">
-                    <span class="field-label">{{
-                      t("gameBuilderView.timer")
-                    }}</span>
-                    <input
-                      id="question-timer"
-                      :value="activeQuestion.durationSeconds"
-                      type="number"
-                      min="5"
-                      max="300"
-                      class="min-h-13 min-w-0 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
-                      @input="updateQuestionDuration"
-                    />
-                  </label>
-                  <label class="grid gap-1.5">
-                    <span class="field-label">{{
-                      t("gameBuilderView.questionPoints")
-                    }}</span>
-                    <input
-                      id="question-points"
-                      :value="activeQuestion.points"
-                      type="number"
-                      :min="MIN_QUESTION_POINTS"
-                      :max="MAX_QUESTION_POINTS"
-                      class="min-h-13 min-w-0 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
-                      @input="updateQuestionPoints"
-                    />
-                  </label>
+                <summary
+                  class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-md py-2 font-bold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+                >
+                  {{ t("gameBuilderView.questionSettings") }}
+                  <ChevronDown
+                    class="size-5 shrink-0 group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <div class="grid gap-4 pb-4">
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="grid gap-1.5">
+                      <span class="field-label">{{
+                        t("gameBuilderView.timer")
+                      }}</span>
+                      <input
+                        id="question-timer"
+                        :value="activeQuestion.durationSeconds"
+                        type="number"
+                        min="5"
+                        max="300"
+                        class="min-h-13 min-w-0 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
+                        @input="updateQuestionDuration"
+                      />
+                    </label>
+                    <label class="grid gap-1.5">
+                      <span class="field-label">{{
+                        t("gameBuilderView.questionPoints")
+                      }}</span>
+                      <input
+                        id="question-points"
+                        :value="activeQuestion.points"
+                        type="number"
+                        :min="MIN_QUESTION_POINTS"
+                        :max="MAX_QUESTION_POINTS"
+                        class="min-h-13 min-w-0 rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.1rem]"
+                        @input="updateQuestionPoints"
+                      />
+                    </label>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      :disabled="activeQuestionIndex <= 0"
+                      @click="moveActiveQuestion(-1)"
+                    >
+                      <ArrowUp class="size-5 shrink-0" aria-hidden="true" />
+                      {{ t("gameBuilderView.moveUp") }}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      :disabled="
+                        activeQuestionIndex >= store.questions.length - 1
+                      "
+                      @click="moveActiveQuestion(1)"
+                    >
+                      <ArrowDown class="size-5 shrink-0" aria-hidden="true" />
+                      {{ t("gameBuilderView.moveDown") }}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      class="!text-destructive"
+                      :disabled="
+                        store.questions.length <= 1 ||
+                        mediaBusy(activeQuestion.id)
+                      "
+                      @click="askToRemoveQuestion()"
+                    >
+                      {{ t("common.removeQuestion") }}
+                    </Button>
+                  </div>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                  <Button
-                    variant="secondary"
-                    :disabled="activeQuestionIndex <= 0"
-                    @click="moveActiveQuestion(-1)"
-                  >
-                    <ArrowUp class="size-5 shrink-0" aria-hidden="true" />
-                    {{ t("gameBuilderView.moveUp") }}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    :disabled="
-                      activeQuestionIndex >= store.questions.length - 1
-                    "
-                    @click="moveActiveQuestion(1)"
-                  >
-                    <ArrowDown class="size-5 shrink-0" aria-hidden="true" />
-                    {{ t("gameBuilderView.moveDown") }}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    class="!text-destructive"
-                    :disabled="
-                      store.questions.length <= 1 ||
-                      mediaBusy(activeQuestion.id)
-                    "
-                    @click="askToRemoveQuestion"
-                  >
-                    {{ t("common.removeQuestion") }}
-                  </Button>
-                </div>
-              </div>
-            </details>
+              </details>
+            </div>
 
             <p v-if="storageWarning" role="status" class="notice notice-warn">
               {{ storageWarning }}
@@ -1229,14 +927,18 @@ function updateQuestionPoints(event: Event) {
             </footer>
           </article>
         </div>
-        <Button
-          variant="secondary"
-          class="justify-self-start"
-          @click="step = 1"
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-warm-border pt-5"
         >
-          <ArrowLeft class="size-5 shrink-0" aria-hidden="true" />
-          {{ t("gameBuilderView.backToQuizName") }}
-        </Button>
+          <Button variant="secondary" @click="step = 1">
+            <ArrowLeft class="size-5 shrink-0" aria-hidden="true" />
+            {{ t("gameBuilderView.backToQuizName") }}
+          </Button>
+          <Button size="lg" @click="reviewQuestions">
+            {{ t("gameBuilderView.reviewQuestions") }}
+            <ArrowRight class="size-5 shrink-0" aria-hidden="true" />
+          </Button>
+        </div>
       </section>
 
       <!-- Step 3: check and save -->
@@ -1306,13 +1008,15 @@ function updateQuestionPoints(event: Event) {
                 : 'border-warm-border'
             "
           >
-            <input
-              type="radio"
-              name="time-to-answer"
-              class="mt-1 size-6 shrink-0"
-              :checked="commonDuration === seconds"
-              @change="setAllDurations(seconds)"
-            />
+            <span class="choice-control">
+              <input
+                type="radio"
+                name="time-to-answer"
+                class="size-6"
+                :checked="commonDuration === seconds"
+                @change="setAllDurations(seconds)"
+              />
+            </span>
             <span>
               <b class="text-foreground">
                 {{
@@ -1398,12 +1102,14 @@ function updateQuestionPoints(event: Event) {
             </label>
 
             <label class="flex cursor-pointer items-start gap-3">
-              <input
-                type="checkbox"
-                class="mt-1 size-6 shrink-0"
-                :checked="store.manualQuestionAdvance"
-                @change="updateManualQuestionAdvance"
-              />
+              <span class="choice-control">
+                <input
+                  type="checkbox"
+                  class="size-6"
+                  :checked="store.manualQuestionAdvance"
+                  @change="updateManualQuestionAdvance"
+                />
+              </span>
               <span>
                 <b class="text-foreground">{{
                   t("gameBuilderView.manualQuestionAdvance")
@@ -1413,24 +1119,6 @@ function updateQuestionPoints(event: Event) {
                 </span>
               </span>
             </label>
-
-            <div class="grid gap-3">
-              <p class="field-label">
-                {{ t("gameBuilderView.languagesTitle") }}
-              </p>
-              <p class="field-hint">{{ t("gameBuilderView.languagesBody") }}</p>
-              <LanguageTabStrip
-                :active-locale="store.activeLocale"
-                :primary-locale="store.primaryLocale"
-                :stale-by-locale="staleByLocale"
-                :empty-by-locale="emptyByLocale"
-                :pending-item-by-locale="pendingItemByLocale"
-                :stale-count-by-locale="staleCountByLocale"
-                @select="store.activeLocale = $event"
-                @translate="startTranslation"
-                @clear="clearActiveLocale"
-              />
-            </div>
           </div>
         </details>
 
@@ -1478,15 +1166,6 @@ function updateQuestionPoints(event: Event) {
       @cancel="pendingRemoval = null"
       @confirm="removeActiveQuestion"
     />
-    <TranslationModal
-      :open="translationModalOpen"
-      :game-id="store.id"
-      :source-locale="store.primaryLocale"
-      :target-locale="store.activeLocale"
-      :items="translationItems"
-      :display-total="translationDisplayTotal"
-      @close="translationModalOpen = false"
-    />
   </PageShell>
 </template>
 
@@ -1504,7 +1183,7 @@ function updateQuestionPoints(event: Event) {
 }
 
 .answer-row {
-  grid-template-columns: 36px minmax(0, 1fr) var(--correct-width);
+  grid-template-columns: auto minmax(0, 1fr) var(--correct-width);
 }
 
 .answer-text::after,
@@ -1529,10 +1208,6 @@ function updateQuestionPoints(event: Event) {
 
   .reveal-fields {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .answer-row {
-    grid-template-columns: 40px minmax(0, 1fr) var(--correct-width);
   }
 }
 

@@ -1,31 +1,4 @@
 export const ruManagementMessages = {
-  builder: {
-    translations: {
-      primaryShort: "Основной",
-      bulkTranslate: "Перевести на {label}",
-      bulkRetranslate: "Обновить переводы ({count})",
-      bulkEmpty: "Заполнить пропуски ({count})",
-      bulkAllDone: "Всё переведено",
-      placeholderFallback:
-        "Если оставить поле пустым, игроки увидят исходный текст.",
-      primaryPicker: "Язык этого квиза",
-      primaryPickerLockedTooltip:
-        "Сначала удалите переводы, чтобы сменить язык этого квиза",
-      staleBadge: "Нужно обновить",
-      staleDiffPreviousSource: "При переводе",
-      staleDiffCurrentSource: "Сейчас",
-      modalTitle: "Перевод на {label}",
-      modalProgress: "Переводим {completed} из {total}...",
-      modalErrorOpenai: "Перевод не получился. Попробуйте через минуту.",
-      modalErrorRateLimit:
-        "Слишком много переводов сразу. Попробуйте через несколько минут.",
-      modalRetry: "Попробовать снова",
-      modalClose: "Закрыть",
-      clearLocale: "Удалить переводы",
-      clearLocaleConfirm:
-        "Удалить все переводы для языка «{label}»? Позже их можно создать заново.",
-    },
-  },
   libraryView: {
     kicker: "Мои квизы",
     title: "Мои квизы",
@@ -126,8 +99,6 @@ export const ruManagementMessages = {
     quizTitleHint: "Например: Музыка 60-х",
     toQuestions: "Дальше: напишите вопросы",
     moreSettings: "Другие настройки",
-    translatingBanner: "Язык перевода — {language}.",
-    backToPrimary: "Вернуться к исходному тексту",
     yourQuestions: "Ваши вопросы",
     questions: "Вопросы",
     goToQuestion: "Перейти к вопросу",
@@ -139,8 +110,6 @@ export const ruManagementMessages = {
     answerPlaceholder: "Введите вариант {letter}",
     questionCount: "{count} вопрос | {count} вопроса | {count} вопросов",
     reviewQuestions: "Проверить вопросы",
-    questionInProgress: "В работе",
-    questionReady: "Готово",
     backToQuizName: "Назад к названию квиза",
     answersTitle: "Варианты ответа",
     correctAnswer: "Верный",
@@ -160,6 +129,7 @@ export const ruManagementMessages = {
     undoRemoval: "Отменить удаление",
     markCorrect: "Отметить ответ {letter} как верный",
     untitledQuestion: "Новый вопрос",
+    removeQuestionNumber: "Удалить вопрос {number}",
     answerNote: "Пояснение к ответу (необязательно)",
     revealNotePlaceholder: "Введите пояснение для показа после ответа",
     revealOptional: "Необязательно",
@@ -208,13 +178,12 @@ export const ruManagementMessages = {
     defaultSectionIntermission: "Пауза между раундами, с",
     defaultSectionIntermissionBody:
       "Для каждого раунда это можно изменить выше.",
-    languagesTitle: "Другие языки",
-    languagesBody:
-      "Игроки видят квиз на выбранном языке. Выберите язык, чтобы написать или перевести квиз.",
     afterSave:
       "После сохранения можно начать игру или сначала попробовать квиз самостоятельно.",
     loadError: "Не удалось открыть этот квиз. Попробуйте снова.",
     uploadError: "Не удалось загрузить файл. Попробуйте ещё раз.",
+    heicConvertError:
+      "Не удалось прочитать фото HEIC. Сохраните его как JPEG и попробуйте снова.",
     storageWarning: "Занято {used} из {limit} МБ.",
     removeMediaError: "Не удалось удалить файл. Попробуйте снова.",
     validation: {

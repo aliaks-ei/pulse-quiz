@@ -1,30 +1,4 @@
 export const enManagementMessages = {
-  builder: {
-    translations: {
-      primaryShort: "Primary",
-      bulkTranslate: "Translate to {label}",
-      bulkRetranslate: "Re-translate stale ({count})",
-      bulkEmpty: "Translate empty ({count})",
-      bulkAllDone: "All translated",
-      placeholderFallback: "Empty. Players will see the {primaryLabel} text.",
-      primaryPicker: "Language of this quiz",
-      primaryPickerLockedTooltip:
-        "Remove the translations first to change the language of this quiz",
-      staleBadge: "Needs update",
-      staleDiffPreviousSource: "When translated",
-      staleDiffCurrentSource: "Current",
-      modalTitle: "Translating to {label}",
-      modalProgress: "Translating {completed} of {total}...",
-      modalErrorOpenai: "The translation did not work. Try again in a minute.",
-      modalErrorRateLimit:
-        "Too many translations at once. Try again in a few minutes.",
-      modalRetry: "Try again",
-      modalClose: "Close",
-      clearLocale: "Clear this language",
-      clearLocaleConfirm:
-        "Remove all {label} translations? You can re-run AI translation later.",
-    },
-  },
   libraryView: {
     kicker: "My quizzes",
     title: "My quizzes",
@@ -123,8 +97,6 @@ export const enManagementMessages = {
     quizTitleHint: "For example: Music of the 60s",
     toQuestions: "Next: write the questions",
     moreSettings: "More settings",
-    translatingBanner: "You are writing the {language} version of this quiz.",
-    backToPrimary: "Go back to {language}",
     yourQuestions: "Your questions",
     questions: "Questions",
     goToQuestion: "Go to question",
@@ -136,8 +108,6 @@ export const enManagementMessages = {
     answerPlaceholder: "Type answer {letter}",
     questionCount: "{count} question | {count} questions",
     reviewQuestions: "Review questions",
-    questionInProgress: "In progress",
-    questionReady: "Ready",
     backToQuizName: "Back to quiz name",
     answersTitle: "Answers",
     correctAnswer: "Correct",
@@ -157,6 +127,7 @@ export const enManagementMessages = {
     undoRemoval: "Undo removal",
     markCorrect: "Mark answer {letter} as correct",
     untitledQuestion: "New question",
+    removeQuestionNumber: "Delete question {number}",
     answerNote: "Answer note (optional)",
     revealNotePlaceholder: "Type a note to show after the answer",
     revealOptional: "Optional",
@@ -205,13 +176,12 @@ export const enManagementMessages = {
     defaultSectionIntermission:
       "Seconds the scores stay on the TV between rounds",
     defaultSectionIntermissionBody: "You can change this for each round above.",
-    languagesTitle: "Other languages",
-    languagesBody:
-      "Players see the quiz in the language they choose. Pick a language to write or translate it.",
     afterSave:
       "After saving you can start a game, or try the quiz yourself first.",
     loadError: "We could not open this quiz. Try again.",
     uploadError: "We could not upload the picture. Try a different one.",
+    heicConvertError:
+      "We could not read this HEIC photo. Save it as JPEG and try again.",
     storageWarning: "Your pictures use {used} MB of {limit} MB.",
     removeMediaError: "We could not remove the picture. Try again.",
     validation: {

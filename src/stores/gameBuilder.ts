@@ -1,9 +1,8 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { i18n, translate } from "@/i18n"
-import { defaultAppLocale, type AppLocale } from "@/i18n/locale"
-import { computeSourceHash } from "@/lib/localized"
+import { currentAppLocale, i18n, translate } from "@/i18n"
+import type { AppLocale } from "@/i18n/locale"
 import { gameService } from "@/services/gameService"
 import {
   DEFAULT_ANSWER_REVEAL_SECONDS,
@@ -68,9 +67,10 @@ function createEmptySection(position: number): GameSection {
 export const useGameBuilderStore = defineStore("gameBuilder", () => {
   const id = ref("")
   const title = ref("")
-  const primaryLocale = ref<AppLocale>(defaultAppLocale)
+  // A new quiz is written in the language the app is shown in. An existing
+  // quiz keeps the language it was written in.
+  const primaryLocale = ref<AppLocale>(currentAppLocale.value)
   const titleI18n = ref<I18nMap>({})
-  const activeLocale = ref<AppLocale>(defaultAppLocale)
   const defaultQuestionPoints = ref(DEFAULT_QUESTION_POINTS)
   const defaultSectionIntermissionSeconds = ref(
     DEFAULT_SECTION_INTERMISSION_SECONDS,
@@ -114,9 +114,8 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     if (!game) {
       id.value = ""
       title.value = ""
-      primaryLocale.value = defaultAppLocale
+      primaryLocale.value = currentAppLocale.value
       titleI18n.value = {}
-      activeLocale.value = defaultAppLocale
       defaultQuestionPoints.value = DEFAULT_QUESTION_POINTS
       defaultSectionIntermissionSeconds.value =
         DEFAULT_SECTION_INTERMISSION_SECONDS
@@ -144,7 +143,6 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     title.value = game.title
     primaryLocale.value = game.primaryLocale
     titleI18n.value = game.titleI18n
-    activeLocale.value = game.primaryLocale
     defaultQuestionPoints.value = game.defaultQuestionPoints
     defaultSectionIntermissionSeconds.value =
       game.defaultSectionIntermissionSeconds ??
@@ -324,167 +322,13 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     manualQuestionAdvance.value = isManual
   }
 
-  const hasAnyTranslation = computed(() => {
-    if (Object.keys(titleI18n.value).length > 0) return true
-    if (sections.value.some((section) => Object.keys(section.titleI18n).length))
-      return true
-
-    return questions.value.some(
-      (question) =>
-        Object.keys(question.promptI18n).length > 0 ||
-        Object.keys(question.revealTextI18n).length > 0 ||
-        question.options.some((option) => Object.keys(option.textI18n).length),
-    )
-  })
-
-  function withTranslation(
-    map: I18nMap,
-    locale: AppLocale,
-    translatedText: string,
-    sourceText: string,
-  ): I18nMap {
-    return {
-      ...map,
-      [locale]: {
-        text: translatedText,
-        sourceHash: computeSourceHash(sourceText),
-      },
-    }
-  }
-
-  function applyTranslations(
-    targetLocale: AppLocale,
-    results: Array<{ id: string; text: string }>,
-  ) {
-    for (const { id: resultId, text: translatedText } of results) {
-      const [kind, uuid, field] = resultId.split(":")
-
-      if (kind === "game" && uuid === "title") {
-        titleI18n.value = withTranslation(
-          titleI18n.value,
-          targetLocale,
-          translatedText,
-          title.value,
-        )
-        continue
-      }
-
-      if (kind === "section") {
-        const index = sections.value.findIndex((section) => section.id === uuid)
-        if (index === -1) continue
-
-        const section = sections.value[index]
-        sections.value[index] = {
-          ...section,
-          titleI18n: withTranslation(
-            section.titleI18n,
-            targetLocale,
-            translatedText,
-            section.title,
-          ),
-        }
-        continue
-      }
-
-      if (kind === "question") {
-        const index = questions.value.findIndex(
-          (question) => question.id === uuid,
-        )
-        if (index === -1) continue
-
-        const question = questions.value[index]
-        if (field === "prompt") {
-          questions.value[index] = {
-            ...question,
-            promptI18n: withTranslation(
-              question.promptI18n,
-              targetLocale,
-              translatedText,
-              question.prompt,
-            ),
-          }
-        } else if (field === "reveal") {
-          questions.value[index] = {
-            ...question,
-            revealTextI18n: withTranslation(
-              question.revealTextI18n,
-              targetLocale,
-              translatedText,
-              question.revealText ?? "",
-            ),
-          }
-        }
-        continue
-      }
-
-      if (kind === "option") {
-        const questionIndex = questions.value.findIndex(
-          (question) => question.id === uuid,
-        )
-        if (questionIndex === -1) continue
-
-        const question = questions.value[questionIndex]
-        const optionIndex = question.options.findIndex(
-          (option) => option.id === field,
-        )
-        if (optionIndex === -1) continue
-
-        const options = [...question.options]
-        options[optionIndex] = {
-          ...options[optionIndex],
-          textI18n: withTranslation(
-            options[optionIndex].textI18n,
-            targetLocale,
-            translatedText,
-            options[optionIndex].text,
-          ),
-        }
-        questions.value[questionIndex] = { ...question, options }
-      }
-    }
-  }
-
-  function setPrimaryLocale(locale: AppLocale) {
-    if (hasAnyTranslation.value) {
-      throw new Error(
-        "Clear all translations before changing the primary language",
-      )
-    }
-
-    primaryLocale.value = locale
-    activeLocale.value = locale
-  }
-
-  function clearTranslation(locale: AppLocale) {
-    const stripped = (map: I18nMap) => {
-      const next = { ...map }
-      delete next[locale]
-      return next
-    }
-
-    titleI18n.value = stripped(titleI18n.value)
-    sections.value = sections.value.map((section) => ({
-      ...section,
-      titleI18n: stripped(section.titleI18n),
-    }))
-    questions.value = questions.value.map((question) => ({
-      ...question,
-      promptI18n: stripped(question.promptI18n),
-      revealTextI18n: stripped(question.revealTextI18n),
-      options: question.options.map((option) => ({
-        ...option,
-        textI18n: stripped(option.textI18n),
-      })),
-    }))
-  }
-
   async function save() {
     isSaving.value = true
     try {
       const gameId = await gameService.saveGame({
         id: id.value,
         title: title.value,
-        primaryLocale: primaryLocale.value,
+        primaryLocale: id.value ? primaryLocale.value : currentAppLocale.value,
         titleI18n: titleI18n.value,
         defaultQuestionPoints: defaultQuestionPoints.value,
         defaultSectionIntermissionSeconds:
@@ -672,7 +516,6 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     title,
     primaryLocale,
     titleI18n,
-    activeLocale,
     defaultQuestionPoints,
     defaultSectionIntermissionSeconds,
     defaultAnswerRevealSeconds,
@@ -681,7 +524,6 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     sections,
     isSaving,
     isValid,
-    hasAnyTranslation,
     validationErrors,
     validationIssues,
     reset,
@@ -691,9 +533,6 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     setDefaultQuestionPoints,
     setDefaultAnswerRevealSeconds,
     setManualQuestionAdvance,
-    applyTranslations,
-    setPrimaryLocale,
-    clearTranslation,
     save,
   }
 })

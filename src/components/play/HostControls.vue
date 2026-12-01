@@ -34,6 +34,7 @@ const { t } = useI18n()
     :aria-label="t('hostControls.kicker')"
   >
     <div class="flex flex-wrap items-center gap-3 md:gap-5">
+      <slot name="leading" />
       <div
         v-if="timerEndIso && !isQuestionActive"
         class="min-w-48 flex-1 [&_.progress-track]:bg-white/20 [&_p]:text-[#f5ece3]"

@@ -1,7 +1,7 @@
 // A controllable fake Supabase client shared across service/store tests.
 //
 // The real client is a module singleton (`src/services/supabase.ts`), imported
-// directly by `gameService`, `realtime`, and `translationService`. Tests can't
+// directly by `gameService` and `realtime`. Tests can't
 // inject it, so they mock the module and point it at `supabaseMock` here:
 //
 //   vi.mock("@/services/supabase", async () => {

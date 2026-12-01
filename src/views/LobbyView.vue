@@ -3,11 +3,12 @@ import { toDataURL } from "qrcode"
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import { Copy, Play, Tv, Users } from "lucide-vue-next"
+import { Copy, LogOut, Play, Tv, Users } from "lucide-vue-next"
 
 import AvatarPortrait from "@/components/avatars/AvatarPortrait.vue"
 import AppLogo from "@/components/layout/AppLogo.vue"
 import LobbyPlayersSkeleton from "@/components/lobby/LobbyPlayersSkeleton.vue"
+import EndGameControl from "@/components/play/EndGameControl.vue"
 import Button from "@/components/ui/Button.vue"
 import LanguageSwitcher from "@/components/ui/LanguageSwitcher.vue"
 import { useCopyToClipboard } from "@/composables/useCopyToClipboard"
@@ -109,6 +110,10 @@ async function copyInvite() {
           {{ t("lobbyView.waitingRoom") }}
         </span>
         <LanguageSwitcher />
+        <Button v-if="!isHost" to="/" variant="ghost" size="sm">
+          <LogOut class="size-5" aria-hidden="true" />
+          {{ t("lobbyView.leave") }}
+        </Button>
       </div>
     </header>
 
@@ -268,6 +273,12 @@ async function copyInvite() {
         <Copy class="size-5" aria-hidden="true" />
         {{ inviteCopied ? t("common.linkCopied") : t("common.copyLink") }}
       </Button>
+      <EndGameControl
+        v-if="sessionStore.session"
+        :session-id="sessionStore.session.id"
+        :game-id="sessionStore.game?.id ?? null"
+        @error="startError = $event"
+      />
     </footer>
   </div>
 </template>
