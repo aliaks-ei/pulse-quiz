@@ -21,6 +21,8 @@ const props = withDefaults(
     serverSynced?: boolean
     /** Hide the timer once it reaches 0 instead of showing "0 seconds left". */
     hideWhenDone?: boolean
+    /** Put the bar beside the text, to fit in a header row. */
+    inline?: boolean
   }>(),
   {
     mode: "ring",
@@ -28,6 +30,7 @@ const props = withDefaults(
     label: undefined,
     serverSynced: true,
     hideWhenDone: false,
+    inline: false,
   },
 )
 
@@ -64,25 +67,36 @@ const timerProgress = computed(() => {
 <template>
   <div
     v-if="!(hideWhenDone && !isPaused && seconds <= 0)"
-    class="grid w-full gap-2"
-    :class="size === 'lg' ? 'max-w-[36rem]' : 'max-w-[28rem]'"
+    :class="
+      inline
+        ? 'flex items-center gap-3'
+        : [
+            'grid w-full gap-2',
+            size === 'lg' ? 'max-w-[36rem]' : 'max-w-[28rem]',
+          ]
+    "
   >
     <p
       class="flex items-center gap-2 font-extrabold text-foreground"
-      :class="
+      :class="[
         size === 'lg'
           ? 'text-[1.5rem]'
           : size === 'sm'
             ? 'text-base'
-            : 'text-[1.15rem]'
-      "
+            : 'text-[1.15rem]',
+        inline && 'whitespace-nowrap',
+      ]"
       role="timer"
       :aria-label="t('timer.remainingAria', { label: timerLabel })"
     >
       <Clock class="size-[1.1em] shrink-0" aria-hidden="true" />
       {{ timerLabel }}
     </p>
-    <div class="progress-track" aria-hidden="true">
+    <div
+      class="progress-track"
+      :class="inline && 'w-[clamp(6rem,12vw,14rem)] shrink-0'"
+      aria-hidden="true"
+    >
       <div
         class="h-full w-full origin-left rounded-full bg-primary"
         :style="{ transform: `scaleX(${timerProgress / 100})` }"

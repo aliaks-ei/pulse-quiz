@@ -28,6 +28,12 @@ export const enGameplayMessages = {
     questionCount: "Question {current} of {total}",
     pointsValue: "{score} points",
     questionMediaAlt: "Picture for the question",
+    enlargeMedia: "Make the picture bigger",
+    showAnswers: "Show the answers again",
+    openPicture: "Open the picture full size",
+    closePicture: "Close the picture",
+    mediaOnTv:
+      "This question has a video or sound. Watch and listen on the TV.",
     revealMediaAlt: "Picture for the answer",
     didYouKnow: "Fun fact",
     lockedIn: "Answer saved.",

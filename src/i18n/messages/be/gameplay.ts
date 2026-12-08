@@ -29,6 +29,12 @@ export const beGameplayMessages = {
     questionCount: "Пытанне {current} з {total}",
     pointsValue: "Ачкі: {score}",
     questionMediaAlt: "Малюнак да пытання",
+    enlargeMedia: "Павялічыць малюнак",
+    showAnswers: "Зноў паказаць адказы",
+    openPicture: "Адкрыць малюнак на ўвесь экран",
+    closePicture: "Закрыць малюнак",
+    mediaOnTv:
+      "У гэтым пытанні ёсць відэа ці гук. Глядзіце і слухайце на тэлевізары.",
     revealMediaAlt: "Малюнак да адказу",
     didYouKnow: "Цікавы факт",
     lockedIn: "Адказ захаваны.",

@@ -28,6 +28,12 @@ export const plGameplayMessages = {
     questionCount: "Pytanie {current} z {total}",
     pointsValue: "Punkty: {score}",
     questionMediaAlt: "Obrazek do pytania",
+    enlargeMedia: "Powiększ obrazek",
+    showAnswers: "Pokaż znowu odpowiedzi",
+    openPicture: "Otwórz obrazek na cały ekran",
+    closePicture: "Zamknij obrazek",
+    mediaOnTv:
+      "To pytanie ma wideo lub dźwięk. Oglądaj i słuchaj na telewizorze.",
     revealMediaAlt: "Obrazek do odpowiedzi",
     didYouKnow: "Ciekawostka",
     lockedIn: "Odpowiedź zapisana.",
