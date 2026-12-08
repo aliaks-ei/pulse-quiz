@@ -172,7 +172,6 @@ const questionLayout = computed(() => layoutFor(questionRatio.value))
 const revealVisual = computed(() => visualMedia(revealMedia.value))
 const revealAudio = computed(() => audioMedia(revealMedia.value))
 const revealRatio = computed(() => mediaRatio(revealVisual.value))
-const revealLayout = computed(() => layoutFor(revealRatio.value))
 
 // Host only: the picture takes the whole stage and the answers step aside.
 // Players still see the answers on their phones.
@@ -221,12 +220,16 @@ const hostAnswerClass = computed(() =>
     ? "!min-h-[5.5rem] !text-[clamp(1.3rem,2.3vw,2.4rem)]"
     : "!min-h-[3.75rem] !text-[clamp(1.05rem,1.7vw,1.8rem)]",
 )
-const revealMainClass = computed(() => {
-  if (revealLayout.value === "stack") return "grid-rows-[minmax(0,1fr)_auto]"
-  if (revealLayout.value === "split")
-    return "grid-rows-[minmax(0,1fr)_auto] lg:host-split-columns lg:grid-rows-1"
-  return "content-start"
-})
+// With media, the reveal has two zones: the picture on the left, and one
+// column with the answer, the explanation and the top of the leaderboard.
+const revealGridClass = computed(() =>
+  revealVisual.value
+    ? "lg:host-split-columns lg:grid-rows-[auto_minmax(0,1fr)] [--media-column-max:60%]"
+    : "content-start lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]",
+)
+const revealLeaderboard = computed(() =>
+  leaderboard.value.slice(0, revealVisual.value ? 3 : 8),
+)
 
 // The phone shows a question picture between the prompt and the answers. It
 // only takes the height the answers leave, so the answers never scroll away.
@@ -367,23 +370,23 @@ function playerOptionState(optionId: string) {
 
     <div
       v-else
-      class="size-container mx-auto grid min-h-0 w-full max-w-[90rem] flex-1 gap-[clamp(1.5rem,3vw,3rem)] px-[clamp(1rem,3vw,3rem)] py-[clamp(0.75rem,2.5vh,2rem)] lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]"
+      class="size-container mx-auto min-h-0 w-full max-w-[90rem] flex-1 px-[clamp(1rem,3vw,3rem)] py-[clamp(0.75rem,2.5vh,2rem)]"
+      :style="
+        revealRatio ? { '--media-ratio': String(revealRatio) } : undefined
+      "
       role="status"
       aria-live="polite"
     >
       <div
-        class="grid min-h-0 min-w-0 gap-[clamp(1rem,2.5vh,2rem)] [--media-column-max:50%]"
-        :class="revealMainClass"
-        :style="
-          revealRatio ? { '--media-ratio': String(revealRatio) } : undefined
-        "
+        class="grid h-full grid-cols-1 gap-x-[clamp(1.5rem,3vw,3rem)] gap-y-[clamp(1rem,2.5vh,2rem)]"
+        :class="revealGridClass"
       >
         <div
           v-if="revealVisual"
-          class="size-container relative min-h-[40svh] min-w-0 lg:min-h-0"
+          class="size-container relative h-[40svh] min-w-0 lg:row-span-2 lg:h-auto"
         >
           <div
-            class="media-fit-box absolute inset-0 m-auto overflow-hidden rounded-[1rem] bg-muted"
+            class="media-fit-box absolute inset-0 mx-auto mb-auto overflow-hidden rounded-[1rem] bg-muted"
           >
             <MediaAsset
               :media="revealVisual"
@@ -400,16 +403,10 @@ function playerOptionState(optionId: string) {
           </div>
         </div>
 
-        <div
-          class="grid min-w-0 content-center gap-4"
-          :class="
-            revealLayout === 'stack' ? 'md:grid-cols-2 md:items-center' : null
-          "
-        >
+        <div class="grid min-w-0 content-start gap-4">
           <div class="grid min-w-0 gap-3">
             <p
-              v-if="revealLayout !== 'stack'"
-              class="text-[clamp(1.2rem,1.8vw,1.8rem)] font-bold text-[color:var(--text-muted)]"
+              class="text-[clamp(1.1rem,1.6vw,1.6rem)] font-bold text-[color:var(--text-muted)]"
             >
               {{ localizedQuestionPrompt }}
             </p>
@@ -446,33 +443,47 @@ function playerOptionState(optionId: string) {
             </p>
           </div>
         </div>
-      </div>
 
-      <div v-if="leaderboard.length" class="grid min-h-0 content-start gap-3">
-        <h2
-          class="text-[clamp(1.6rem,2.6vw,2.6rem)] font-extrabold text-foreground"
+        <div
+          v-if="leaderboard.length"
+          class="grid min-h-0 min-w-0 content-start gap-3"
+          :class="revealVisual ? 'lg:col-start-2 lg:row-start-2' : null"
         >
-          {{ t("leaderboardPhase.title") }}
-        </h2>
-        <ol class="grid gap-2">
-          <li
-            v-for="entry in leaderboard.slice(0, 8)"
-            :key="entry.playerId"
-            class="grid grid-cols-[2.5rem_auto_1fr_auto] items-center gap-3 rounded-[0.85rem] border-2 border-warm-border bg-white px-3 py-2 text-[clamp(1.1rem,1.6vw,1.6rem)] font-extrabold text-foreground"
+          <h2
+            class="font-extrabold text-foreground"
+            :class="
+              revealVisual
+                ? 'text-[clamp(1.3rem,1.9vw,2rem)]'
+                : 'text-[clamp(1.6rem,2.6vw,2.6rem)]'
+            "
           >
-            <span class="text-center text-[color:var(--text-muted)]">
-              {{ entry.rank }}
-            </span>
-            <AvatarPortrait
-              :avatar-key="entry.avatarKey"
-              :avatar-asset-path="entry.avatarAssetPath"
-              :alt="entry.displayName"
-              size="sm"
-            />
-            <span class="truncate">{{ entry.displayName }}</span>
-            <span>{{ entry.score }}</span>
-          </li>
-        </ol>
+            {{ t("leaderboardPhase.title") }}
+          </h2>
+          <ol class="grid gap-2">
+            <li
+              v-for="entry in revealLeaderboard"
+              :key="entry.playerId"
+              class="grid grid-cols-[2.5rem_auto_1fr_auto] items-center gap-3 rounded-[0.85rem] border-2 border-warm-border bg-white px-3 font-extrabold text-foreground"
+              :class="
+                revealVisual
+                  ? 'py-1.5 text-[clamp(1rem,1.4vw,1.4rem)]'
+                  : 'py-2 text-[clamp(1.1rem,1.6vw,1.6rem)]'
+              "
+            >
+              <span class="text-center text-[color:var(--text-muted)]">
+                {{ entry.rank }}
+              </span>
+              <AvatarPortrait
+                :avatar-key="entry.avatarKey"
+                :avatar-asset-path="entry.avatarAssetPath"
+                :alt="entry.displayName"
+                size="sm"
+              />
+              <span class="truncate">{{ entry.displayName }}</span>
+              <span>{{ entry.score }}</span>
+            </li>
+          </ol>
+        </div>
       </div>
     </div>
   </section>
