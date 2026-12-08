@@ -13,7 +13,8 @@ const props = withDefaults(
     fit?: "cover" | "contain"
     controls?: boolean
     autoplay?: boolean
-    presentation?: "default" | "editor" | "preview"
+    /** "fill" takes the parent's whole box; the parent sets its shape. */
+    presentation?: "default" | "editor" | "preview" | "fill"
     framed?: boolean
   }>(),
   {
@@ -27,10 +28,22 @@ const props = withDefaults(
   },
 )
 
+const emit = defineEmits<{
+  measured: [width: number, height: number]
+}>()
+
 const resolvedAlt = computed(() => props.alt ?? t("media.assetAlt"))
 const isPreview = computed(() => props.presentation === "preview")
 const isEditorPresentation = computed(() => props.presentation === "editor")
+const isFill = computed(() => props.presentation === "fill")
+const minHeightClass = computed(() => {
+  if (isPreview.value || isFill.value) return null
+  return isEditorPresentation.value
+    ? "min-h-[16rem] md:min-h-[18rem]"
+    : "min-h-56"
+})
 const mediaAspectRatio = computed(() => {
+  if (isFill.value) return undefined
   const { width, height } = props.media ?? {}
   if (!width || !height || width <= 0 || height <= 0) return undefined
 
@@ -57,6 +70,21 @@ async function attemptVideoAutoplay() {
   } catch {
     autoplayBlocked.value = true
   }
+}
+
+function onImageLoad(event: Event) {
+  const image = event.target as HTMLImageElement
+  if (image.naturalWidth && image.naturalHeight) {
+    emit("measured", image.naturalWidth, image.naturalHeight)
+  }
+}
+
+function onVideoMetadata() {
+  const video = videoRef.value
+  if (video?.videoWidth && video.videoHeight) {
+    emit("measured", video.videoWidth, video.videoHeight)
+  }
+  void attemptVideoAutoplay()
 }
 
 function playVideo() {
@@ -88,6 +116,7 @@ watch(
         ? 'border border-warm-border-soft bg-white/80 shadow-[0_14px_28px_rgba(58,38,28,0.1)]'
         : 'bg-transparent',
       isPreview ? 'min-w-0 w-full' : 'h-full',
+      isFill ? 'w-full' : null,
       isPreview && props.media.kind !== 'audio'
         ? 'aspect-[4/3] max-h-72'
         : null,
@@ -104,12 +133,10 @@ watch(
       loading="lazy"
       class="h-full w-full"
       :class="[
-        !isPreview &&
-          (isEditorPresentation
-            ? 'min-h-[16rem] md:min-h-[18rem]'
-            : 'min-h-56'),
+        minHeightClass,
         props.fit === 'cover' ? 'object-cover' : 'object-contain',
       ]"
+      @load="onImageLoad"
     />
     <audio
       v-else-if="props.media.kind === 'audio'"
@@ -124,18 +151,16 @@ watch(
       ref="videoRef"
       :aria-label="t('media.videoLabel')"
       :src="props.media.publicUrl"
-      class="h-full w-full bg-white/70"
+      class="h-full w-full"
       :class="[
-        !isPreview &&
-          (isEditorPresentation
-            ? 'min-h-[16rem] md:min-h-[18rem]'
-            : 'min-h-56'),
+        isFill ? 'bg-foreground' : 'bg-white/70',
+        minHeightClass,
         props.fit === 'cover' ? 'object-cover' : 'object-contain',
       ]"
       :controls="props.controls"
       :autoplay="props.autoplay"
       playsinline
-      @loadedmetadata="attemptVideoAutoplay"
+      @loadedmetadata="onVideoMetadata"
     />
     <div
       v-if="props.media.kind === 'video' && autoplayBlocked"

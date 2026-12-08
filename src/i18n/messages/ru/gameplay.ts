@@ -27,6 +27,12 @@ export const ruGameplayMessages = {
     questionCount: "Вопрос {current} из {total}",
     pointsValue: "Очки: {score}",
     questionMediaAlt: "Картинка к вопросу",
+    enlargeMedia: "Увеличить картинку",
+    showAnswers: "Снова показать ответы",
+    openPicture: "Открыть картинку на весь экран",
+    closePicture: "Закрыть картинку",
+    mediaOnTv:
+      "В этом вопросе есть видео или звук. Смотрите и слушайте на общем экране.",
     revealMediaAlt: "Картинка к ответу",
     didYouKnow: "Пояснение",
     lockedIn: "Ответ принят.",

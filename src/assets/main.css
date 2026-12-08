@@ -81,6 +81,27 @@
   --text-chip: 0.85rem;
 }
 
+/* A box whose size the layout sets, so the media inside can measure it with
+   cqw and cqh. */
+@utility size-container {
+  container-type: size;
+}
+
+/* The largest box of ratio --media-ratio that fits the nearest size
+   container, so a question picture fills its space without being cropped. */
+@utility media-fit-box {
+  width: min(100cqw, 100cqh * var(--media-ratio, 1.7778));
+  height: min(100cqh, 100cqw / var(--media-ratio, 1.7778));
+}
+
+/* Host split layout: the media column is as wide as a full-height picture,
+   up to --media-column-max of the row. */
+@utility host-split-columns {
+  grid-template-columns:
+    min(100cqh * var(--media-ratio, 1), var(--media-column-max, 55%))
+    minmax(0, 1fr);
+}
+
 @utility text-inverse-body {
   color: var(--color-text-inverse-body);
 }
@@ -293,6 +314,14 @@
 
   .progress-track {
     @apply h-2.5 overflow-hidden rounded-full bg-score-track;
+  }
+
+  /* A phone picture squeezed this small helps nobody, so it steps aside and
+     leaves the space to the answers. */
+  @container (max-height: 4.5rem) {
+    .phone-photo {
+      display: none;
+    }
   }
 }
 
