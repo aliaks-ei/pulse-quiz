@@ -167,6 +167,19 @@ export async function resolveMediaUrls(
   return resolved
 }
 
+/**
+ * Mint a new URL for a path whose current one stopped loading, for a page left
+ * open past the URL's lifetime. A cached entry is dropped first, since it is
+ * the URL that just failed.
+ */
+export async function refreshMediaUrl(
+  path: string,
+  options: MediaUrlOptions = {},
+): Promise<string | null> {
+  if (!pending.has(path)) cache.delete(path)
+  return resolveMediaUrl(path, options)
+}
+
 /** Resolve a single asset path. */
 export async function resolveMediaUrl(
   path: string,

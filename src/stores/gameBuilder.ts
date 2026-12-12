@@ -80,6 +80,9 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
   const questions = ref<QuizQuestion[]>([])
   const sections = ref<GameSection[]>([])
   const isSaving = ref(false)
+  // Media the host replaced or removed. The saved quiz still shows it until
+  // the next save lands, so it is only handed to the reaper after that.
+  const discardedMediaPaths = new Set<string>()
 
   function syncStructure(
     nextSections: GameSection[],
@@ -111,6 +114,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
   }
 
   function reset(game?: Game) {
+    discardedMediaPaths.clear()
     if (!game) {
       id.value = ""
       title.value = ""
@@ -322,6 +326,30 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     manualQuestionAdvance.value = isManual
   }
 
+  function discardMedia(path: string | null | undefined) {
+    if (path) discardedMediaPaths.add(path)
+  }
+
+  // Runs after a save, so only media the saved quiz no longer shows is
+  // released. The RPC refuses any path a question still references.
+  async function releaseDiscardedMedia() {
+    const inUse = new Set(
+      questions.value.flatMap((question) => [
+        question.media?.path,
+        question.revealMedia?.path,
+      ]),
+    )
+    const released = [...discardedMediaPaths].filter((path) => !inUse.has(path))
+    if (!released.length) return
+
+    try {
+      await gameService.deleteUploadedMedia(released)
+      for (const path of released) discardedMediaPaths.delete(path)
+    } catch {
+      // The nightly retention job marks unreferenced media anyway.
+    }
+  }
+
   async function save() {
     isSaving.value = true
     try {
@@ -340,6 +368,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       })
 
       id.value = gameId
+      void releaseDiscardedMedia()
       return gameId
     } finally {
       isSaving.value = false
@@ -530,6 +559,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     addQuestion,
     moveQuestion,
     removeQuestion,
+    discardMedia,
     setDefaultQuestionPoints,
     setDefaultAnswerRevealSeconds,
     setManualQuestionAdvance,

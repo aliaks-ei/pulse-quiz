@@ -23,6 +23,7 @@ import { clearMediaUrlCache } from "@/lib/mediaUrl"
 import { makeSnapshot } from "@/test/factories"
 import { withTestPinia } from "@/test/pinia"
 import type { GameWithQuestionsRow } from "@/types/dbRows"
+import type { QuizQuestion } from "@/types/domain"
 
 function gameRow(
   overrides: Partial<GameWithQuestionsRow> = {},
@@ -54,6 +55,25 @@ function gameRow(
       },
     ],
     ...overrides,
+  }
+}
+
+function normalizedQuestion(): QuizQuestion {
+  return {
+    id: "question-1",
+    type: "single_choice",
+    sectionId: "section-1",
+    position: 0,
+    prompt: "Prompt",
+    promptI18n: {},
+    durationSeconds: 20,
+    points: 1,
+    correctOptionId: "option-1",
+    media: null,
+    revealMedia: null,
+    revealText: "",
+    revealTextI18n: {},
+    options: [{ id: "option-1", text: "A", textI18n: {} }],
   }
 }
 
@@ -131,6 +151,79 @@ describe("getGame", () => {
     const game = await gameService.getGame("game-1")
     expect(game.id).toBe("game-1")
     expect(game.questions).toHaveLength(1)
+  })
+})
+
+describe("question media urls", () => {
+  const stale =
+    "https://r2.example/assets/q.webp?X-Amz-Date=20261211T150810Z&X-Amz-Expires=7200"
+
+  it("mints a new url even when the row holds an old one", async () => {
+    const row = gameRow()
+    row.questions![0].media = {
+      kind: "image",
+      path: "assets/q.webp",
+      publicUrl: stale,
+    }
+    setTableResult("games_with_questions", { data: row })
+    setFunctionResult("media-url", presigned(["assets/q.webp"]))
+
+    const game = await gameService.getGame("game-1")
+
+    expect(game.questions[0].media?.publicUrl).toBe(
+      "https://r2.example/assets/q.webp?signed",
+    )
+  })
+
+  it("saves the media path without the url", async () => {
+    setRpc("upsert_game_with_questions", "game-1")
+    setRpc("set_game_answer_reveal_settings", null)
+    const question = {
+      ...normalizedQuestion(),
+      media: {
+        kind: "image" as const,
+        path: "assets/q.webp",
+        publicUrl: stale,
+      },
+      revealMedia: {
+        kind: "image" as const,
+        path: "assets/r.webp",
+        publicUrl: stale,
+      },
+    }
+
+    await gameService.saveGame({
+      id: "game-1",
+      title: "Quiz",
+      primaryLocale: "en",
+      titleI18n: {},
+      defaultQuestionPoints: 1,
+      defaultSectionIntermissionSeconds: 10,
+      defaultAnswerRevealSeconds: 5,
+      manualQuestionAdvance: false,
+      questions: [question],
+      sections: [
+        {
+          id: "section-1",
+          title: "Round 1",
+          titleI18n: {},
+          position: 0,
+          questionIds: [question.id],
+          intermissionMode: "inherit",
+          intermissionSeconds: null,
+        },
+      ],
+    })
+
+    const call = mockCalls.rpc.find(
+      ({ name }) => name === "upsert_game_with_questions",
+    )
+    const params = call?.params as {
+      p_questions: { sections: Array<{ questions: QuizQuestion[] }> }
+    }
+    const saved = params.p_questions.sections[0].questions[0]
+    expect(saved.media).toEqual({ kind: "image", path: "assets/q.webp" })
+    expect(saved.revealMedia).toEqual({ kind: "image", path: "assets/r.webp" })
   })
 })
 

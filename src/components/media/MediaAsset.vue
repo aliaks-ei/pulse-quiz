@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
+import { useMediaSource } from "@/composables/useMediaSource"
 import type { QuestionMedia } from "@/types/domain"
 
 const { t } = useI18n()
@@ -31,6 +32,10 @@ const props = withDefaults(
 const emit = defineEmits<{
   measured: [width: number, height: number]
 }>()
+
+const { src: mediaSrc, onError: onMediaError } = useMediaSource(
+  () => props.media,
+)
 
 const resolvedAlt = computed(() => props.alt ?? t("media.assetAlt"))
 const isPreview = computed(() => props.presentation === "preview")
@@ -99,7 +104,7 @@ function playVideo() {
 }
 
 watch(
-  () => [props.media?.publicUrl, props.media?.kind, props.autoplay],
+  () => [mediaSrc.value, props.media?.kind, props.autoplay],
   () => {
     void attemptVideoAutoplay()
   },
@@ -128,7 +133,7 @@ watch(
   >
     <img
       v-if="props.media.kind === 'image'"
-      :src="props.media.publicUrl"
+      :src="mediaSrc"
       :alt="resolvedAlt"
       loading="lazy"
       class="h-full w-full"
@@ -137,20 +142,22 @@ watch(
         props.fit === 'cover' ? 'object-cover' : 'object-contain',
       ]"
       @load="onImageLoad"
+      @error="onMediaError"
     />
     <audio
       v-else-if="props.media.kind === 'audio'"
       :aria-label="t('media.audioLabel')"
-      :src="props.media.publicUrl"
+      :src="mediaSrc"
       class="w-full bg-white/70"
       :class="isPreview ? 'block p-2' : 'p-5'"
       :controls="props.controls"
+      @error="onMediaError"
     />
     <video
       v-else
       ref="videoRef"
       :aria-label="t('media.videoLabel')"
-      :src="props.media.publicUrl"
+      :src="mediaSrc"
       class="h-full w-full"
       :class="[
         isFill ? 'bg-foreground' : 'bg-white/70',
@@ -161,6 +168,7 @@ watch(
       :autoplay="props.autoplay"
       playsinline
       @loadedmetadata="onVideoMetadata"
+      @error="onMediaError"
     />
     <div
       v-if="props.media.kind === 'video' && autoplayBlocked"
