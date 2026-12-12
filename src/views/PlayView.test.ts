@@ -82,12 +82,17 @@ describe("live question timing", () => {
     const { view, store, refresh } = open("player")
     try {
       store.realtimeStatus = "connected"
+      refresh.mockImplementationOnce(async () => {
+        store.snapshot!.session.phase = "answer_transition"
+      })
       await nextTick()
-      await vi.advanceTimersByTimeAsync(5501)
+      await vi.advanceTimersByTimeAsync(5649)
       expect(view.getComponent(QuestionPhase).props("answerLocked")).toBe(true)
       expect(refresh).not.toHaveBeenCalled()
+      // Cover the full 150–300 ms backup window and the first retry.
       await vi.advanceTimersByTimeAsync(300)
       expect(refresh).toHaveBeenCalledTimes(1)
+      expect(store.session?.phase).toBe("answer_transition")
     } finally {
       view.unmount()
     }
