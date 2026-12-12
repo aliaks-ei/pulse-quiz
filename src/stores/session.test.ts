@@ -8,6 +8,9 @@ import {
   type Mock,
 } from "vitest"
 
+const signMedia = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/mediaUrl", () => ({ resolveMediaUrls: signMedia }))
+
 const clock = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }))
 const rt = vi.hoisted(() => ({
   subscribeToSession: vi.fn(),
@@ -38,6 +41,7 @@ import { translate } from "@/i18n"
 import { gameService } from "@/services/gameService"
 import { primeSessionSnapshot, useSessionStore } from "@/stores/session"
 import {
+  makeLiveQuestion,
   makeLeaderboardEntry,
   makePlayer,
   makeSession,
@@ -53,6 +57,8 @@ function lastSubscribeArgs() {
     string,
     string | null,
     {
+      onQuestion: (p: unknown) => void
+      onQuestionChannelStatus: (connected: boolean) => void
       onSessionChange: (p: unknown) => void
       onPlayerChange: (p: unknown) => void
       onAnswerChange: (p: unknown) => void
@@ -238,6 +244,150 @@ describe("session store", () => {
 
       onStatus("disconnected")
       expect(store.realtimeStatus).toBe("disconnected")
+      store.teardown()
+    })
+  })
+
+  describe("synchronized questions", () => {
+    const event = {
+      sessionId: "session-1",
+      revision: 3,
+      startedAt: new Date(500).toISOString(),
+      endsAt: new Date(20500).toISOString(),
+      updatedAt: new Date(0).toISOString(),
+      partIndex: 1,
+      partCount: 2,
+      partStart: 1,
+      partEnd: 1,
+      sectionTitle: "Second",
+      question: makeLiveQuestion({
+        id: "next",
+        position: 1,
+        sectionId: "second",
+      }),
+    }
+    const row = {
+      eventType: "UPDATE",
+      new: {
+        id: event.sessionId,
+        phase: "question_active",
+        phase_revision: 3,
+        current_question_index: 1,
+        question_started_at: event.startedAt,
+      },
+    }
+    async function setup() {
+      vi.useFakeTimers()
+      getSessionSnapshot.mockResolvedValue(
+        makeSnapshot({
+          session: makeSession({ phase: "answer_reveal", phaseRevision: 2 }),
+          submittedOptionId: "previous",
+          submittedPoints: 2,
+          submittedIsCorrect: true,
+        }),
+      )
+      const store = useSessionStore()
+      await store.loadSession(event.sessionId)
+      return { store, handlers: lastSubscribeArgs()[2] }
+    }
+
+    it.each(["broadcast", "row"])(
+      "switches atomically with %s first and no extra RPC",
+      async (first) => {
+        const { store, handlers } = await setup()
+        handlers.onQuestionChannelStatus(true)
+        if (first === "row") handlers.onSessionChange(row)
+        handlers.onQuestion(event)
+        if (first === "broadcast") handlers.onSessionChange(row)
+        await vi.advanceTimersByTimeAsync(500)
+        expect(getSessionSnapshot).toHaveBeenCalledTimes(1)
+        expect(store.snapshot).toMatchObject({
+          session: {
+            phaseRevision: 3,
+            currentQuestionIndex: 1,
+            currentSectionId: "second",
+            questionStartedAt: event.startedAt,
+          },
+          currentQuestion: {
+            id: "next",
+            correctOptionId: null,
+            revealText: null,
+          },
+          submittedOptionId: null,
+          submittedPoints: null,
+          submittedIsCorrect: null,
+        })
+        store.teardown()
+      },
+    )
+
+    it("refreshes immediately without Broadcast and ignores old HTTP results", async () => {
+      const { store, handlers } = await setup()
+      handlers.onSessionChange(row)
+      expect(getSessionSnapshot).toHaveBeenCalledTimes(2)
+      handlers.onQuestion(event)
+      await vi.advanceTimersByTimeAsync(500)
+      handlers.onQuestion({
+        ...event,
+        revision: 2,
+        question: makeLiveQuestion({ position: 1 }),
+      })
+      expect(store.currentQuestion?.id).toBe("next")
+      store.teardown()
+      handlers.onQuestion(event)
+      expect(store.session).toBeNull()
+    })
+
+    it("publishes text before media signing and discards late URLs", async () => {
+      const { store, handlers } = await setup()
+      let finish!: (urls: Map<string, string>) => void
+      signMedia.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+      )
+      handlers.onQuestion({
+        ...event,
+        question: {
+          ...event.question,
+          media: { kind: "image", path: "picture" },
+        },
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(signMedia).toHaveBeenCalledWith(["picture"], {
+        sessionId: event.sessionId,
+      })
+      expect(store.currentQuestion?.id).toBe("next")
+      expect(store.currentQuestion?.media?.publicUrl).toBeUndefined()
+      handlers.onQuestion({
+        ...event,
+        revision: 4,
+        question: { ...event.question, id: "newer", media: null },
+      })
+      finish(new Map([["picture", "https://example.test/old"]]))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(store.currentQuestion?.id).toBe("newer")
+      expect(store.currentQuestion?.media).toBeNull()
+      store.teardown()
+    })
+
+    it("recovers a missed broadcast even if an answer event is queued", async () => {
+      const { store, handlers } = await setup()
+      handlers.onQuestionChannelStatus(true)
+      getSessionSnapshot.mockResolvedValue(
+        makeSnapshot({
+          session: makeSession({
+            phase: "question_active",
+            phaseRevision: 3,
+            currentQuestionIndex: 1,
+          }),
+          currentQuestion: event.question,
+        }),
+      )
+      handlers.onSessionChange(row)
+      handlers.onAnswerChange({})
+      await vi.advanceTimersByTimeAsync(61)
+      expect(store.currentQuestion?.id).toBe("next")
       store.teardown()
     })
   })

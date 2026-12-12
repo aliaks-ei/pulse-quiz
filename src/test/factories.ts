@@ -122,6 +122,7 @@ export function makeGameSummary(
 export function makeSession(overrides: Partial<LiveSession> = {}): LiveSession {
   return {
     id: overrides.id ?? "session-1",
+    phaseRevision: overrides.phaseRevision,
     gameId: overrides.gameId ?? "game-1",
     inviteCode: overrides.inviteCode ?? "ABC123",
     title: overrides.title ?? "Trivia",

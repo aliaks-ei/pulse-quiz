@@ -1,7 +1,10 @@
 import { getUserFacingError } from "@/lib/userFacingError"
 import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
+import { isQuestionBroadcast, startQuestion } from "@/lib/questionBroadcast"
+import { resolveMediaUrls } from "@/lib/mediaUrl"
+import { preloadQuestionMedia } from "@/lib/mediaPreload"
 import { jitterMs, withBackoff } from "@/lib/retry"
 import {
   asBoolean,
@@ -17,6 +20,7 @@ import {
   isAvatarKey,
   isSessionPhase,
   type LiveSession,
+  type QuestionMedia,
   type SessionPlayer,
   type SessionSnapshot,
 } from "@/types/domain"
@@ -67,6 +71,8 @@ export const useSessionStore = defineStore("session", () => {
   let visibilityHandler: (() => void) | null = null
   let onlineHandler: (() => void) | null = null
   let debounceTimer: number | null = null
+  let questionFallback: number | null = null
+  let latestRevision = 0
   let lifecycleGeneration = 0
   let activeRefresh: {
     sessionId: string
@@ -120,6 +126,9 @@ export const useSessionStore = defineStore("session", () => {
           { retries: 2, baseMs: 400, maxMs: 2_000 },
         )
         if (!isCurrentLifecycle(sessionId, generation)) return
+        const revision = nextSnapshot.session.phaseRevision ?? 0
+        if (revision < latestRevision) return
+        latestRevision = revision
         snapshot.value = nextSnapshot
         playerStore.syncFromSnapshot(snapshot.value)
       } catch (refreshError) {
@@ -237,10 +246,8 @@ export const useSessionStore = defineStore("session", () => {
     const id = asString(row.id)
     if (!id || id !== current.session.id) return false
 
-    // Skip in-place merge when the current question or part changes: snapshot.currentQuestion
-    // and snapshot.game-derived state would lag behind session.currentQuestionIndex, causing
-    // AnimatePresence to render an intermediate frame (old question under the new phase)
-    // before the next snapshot refresh catches up. Let queueRefresh handle this atomically.
+    // Question content, reveal results and section metadata must change
+    // atomically with the phase. A row alone cannot supply those fields.
     const nextQuestionIndex =
       asNumber(row.current_question_index) ??
       current.session.currentQuestionIndex
@@ -269,6 +276,8 @@ export const useSessionStore = defineStore("session", () => {
     const nextSession: LiveSession = {
       ...current.session,
       phase: nextPhase,
+      phaseRevision:
+        asNumber(row.phase_revision) ?? current.session.phaseRevision,
       currentQuestionIndex: nextQuestionIndex,
       partIndex: nextPartIndex,
       partCount: asNumber(row.part_count) ?? current.session.partCount,
@@ -324,7 +333,14 @@ export const useSessionStore = defineStore("session", () => {
     }
   }
 
+  function cancelQuestionFallback() {
+    if (questionFallback !== null) window.clearTimeout(questionFallback)
+    questionFallback = null
+  }
+
   function cleanupSessionBindings() {
+    cancelQuestionFallback()
+    latestRevision = 0
     if (debounceTimer !== null) {
       clearTimeout(debounceTimer)
       debounceTimer = null
@@ -418,24 +434,26 @@ export const useSessionStore = defineStore("session", () => {
         nextSnapshot = await gameService.getSessionSnapshot(sessionId)
       }
       if (!isCurrentLifecycle(sessionId, generation)) return
+      latestRevision = nextSnapshot.session.phaseRevision ?? 0
       snapshot.value = nextSnapshot
       playerStore.syncFromSnapshot(snapshot.value)
 
-      const queueRefresh = (delay = 250) => {
-        if (debounceTimer !== null) {
-          clearTimeout(debounceTimer)
-          debounceTimer = null
-        }
-        debounceTimer = window.setTimeout(() => {
-          debounceTimer = null
-          void (async () => {
-            try {
-              await refreshSession(sessionId)
-            } catch {
-              // The session view already surfaces sync errors from store state.
-            }
-          })()
-        }, delay)
+      const active = () => isCurrentLifecycle(sessionId, generation)
+      let broadcastConnected = false
+
+      const refreshNow = () => {
+        if (!active()) return
+        if (debounceTimer !== null) window.clearTimeout(debounceTimer)
+        debounceTimer = null
+        void refreshSession(sessionId).catch(() => {
+          // The view already surfaces refresh errors.
+        })
+      }
+
+      const queueRefresh = (delay: number) => {
+        if (!active()) return
+        if (debounceTimer !== null) window.clearTimeout(debounceTimer)
+        debounceTimer = window.setTimeout(refreshNow, delay)
       }
 
       let lastRealtimeStatus: "connecting" | "connected" | "disconnected" =
@@ -445,13 +463,62 @@ export const useSessionStore = defineStore("session", () => {
         sessionId,
         snapshot.value.currentPlayerId ?? null,
         {
+          onQuestionChannelStatus: (connected) => {
+            broadcastConnected = connected
+          },
+          onQuestion: (event) => {
+            const current = snapshot.value
+            if (
+              !active() ||
+              !current ||
+              !isQuestionBroadcast(event) ||
+              event.sessionId !== sessionId ||
+              event.revision < latestRevision ||
+              event.revision <= (current.session.phaseRevision ?? 0)
+            )
+              return
+            latestRevision = event.revision
+            cancelQuestionFallback()
+            snapshot.value = startQuestion(current, event)
+            error.value = null
+          },
           onSessionChange: (payload) => {
-            if (payload.eventType === "UPDATE" && payload.new) {
-              mergeSessionRow(payload.new as Record<string, unknown>)
+            if (!active()) return
+            const row = payload.new as Record<string, unknown>
+            const current = snapshot.value?.session
+            if (!current || row?.id !== sessionId) return
+            const revision = asNumber(row.phase_revision)
+            if (revision != null) {
+              if (
+                revision < latestRevision ||
+                revision <= (current.phaseRevision ?? -1)
+              )
+                return
+              latestRevision = revision
             }
-            queueRefresh(250)
+            cancelQuestionFallback()
+            if (
+              row.phase === "question_active" &&
+              (current.phase !== row.phase ||
+                (row.current_question_index != null &&
+                  row.current_question_index !== current.currentQuestionIndex))
+            ) {
+              // Both feeds originate from the same commit, in either order.
+              // Only wait for Broadcast when the start is still in the future.
+              const lead =
+                Date.parse(String(row.question_started_at)) -
+                useServerClockStore().now()
+              if (broadcastConnected && revision != null && lead > 150) {
+                questionFallback = window.setTimeout(refreshNow, 60)
+              } else refreshNow()
+              return
+            }
+            const merged = mergeSessionRow(row)
+            if (!merged || row.phase !== current.phase) refreshNow()
+            else queueRefresh(250)
           },
           onPlayerChange: (payload) => {
+            if (!active()) return
             if (payload.eventType === "UPDATE" && payload.new) {
               const merged = mergePlayerRow(
                 payload.new as Record<string, unknown>,
@@ -463,6 +530,7 @@ export const useSessionStore = defineStore("session", () => {
           onAnswerChange: () => queueRefresh(250),
         },
         (status) => {
+          if (!active()) return
           const previous = lastRealtimeStatus
           realtimeStatus.value = status
           lastRealtimeStatus = status
@@ -491,6 +559,26 @@ export const useSessionStore = defineStore("session", () => {
   const currentQuestion = computed(
     () => snapshot.value?.currentQuestion ?? null,
   )
+  // Publish text and controls synchronously. Signing and warming a picture
+  // must never hold up a phase or attach an old URL to another question.
+  watch(currentQuestion, async (question) => {
+    const sessionId = currentSessionId.value
+    if (!question || !sessionId) return
+    const media = [question.media, question.revealMedia].filter(
+      (item): item is QuestionMedia => !!item?.path && !item.publicUrl,
+    )
+    if (!media.length) return
+    const urls = await resolveMediaUrls(
+      media.map((item) => item.path),
+      { sessionId },
+    )
+    if (currentQuestion.value !== question) return
+    for (const item of media) {
+      item.publicUrl = urls.get(item.path)
+      if (item === question.media && item.kind === "image")
+        void preloadQuestionMedia(item)
+    }
+  })
   const viewerRole = computed(() => snapshot.value?.viewerRole ?? null)
   const currentPlayer = computed(
     () =>

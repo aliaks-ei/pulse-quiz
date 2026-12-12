@@ -19,6 +19,8 @@ type AnswerSubmissionRow = Record<string, unknown> & {
 type LiveSessionRow = Record<string, unknown> & { id: string }
 
 export type SessionRealtimeHandlers = {
+  onQuestion: (payload: unknown) => void
+  onQuestionChannelStatus: (connected: boolean) => void
   onSessionChange: (
     payload: RealtimePostgresChangesPayload<LiveSessionRow>,
   ) => void
@@ -68,6 +70,18 @@ export function subscribeToSession(
     channelStatuses.set(channelKey, status)
     onStatusChange?.(deriveAggregateStatus())
   }
+
+  // Supabase's auth client keeps the socket JWT current. This optional
+  // channel must not take down Postgres Changes if private joins fail.
+  const questions = supabase
+    .channel(`quiz-question:${sessionId}`, { config: { private: true } })
+    .on("broadcast", { event: "question" }, ({ payload }) =>
+      handlers.onQuestion(payload),
+    )
+    .subscribe((status) =>
+      handlers.onQuestionChannelStatus(status === "SUBSCRIBED"),
+    )
+  channels.push(questions)
 
   const sessionChannel = supabase
     .channel(sessionKey)

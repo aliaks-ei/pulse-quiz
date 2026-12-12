@@ -197,6 +197,7 @@ export interface SessionLeaderboardEntry {
 }
 
 export interface LiveSession {
+  phaseRevision?: number
   id: string
   gameId: string
   inviteCode: string
