@@ -4,7 +4,11 @@ import { UserFacingError } from "@/lib/userFacingError"
 import { detectMediaKind } from "@/lib/mediaKind"
 import { defaultAppLocale, type AppLocale } from "@/i18n/locale"
 import { readMediaDimensions } from "@/lib/mediaDimensions"
-import { resolveMediaUrls, type MediaUrlOptions } from "@/lib/mediaUrl"
+import {
+  getCachedMediaUrl,
+  resolveMediaUrls,
+  type MediaUrlOptions,
+} from "@/lib/mediaUrl"
 import { supabase } from "@/services/supabase"
 import type {
   GameQuestionRow,
@@ -373,22 +377,19 @@ export function isInvalidInviteError(error: unknown): boolean {
   )
 }
 
-export async function normalizeSnapshot(
-  snapshot: SessionSnapshot,
-): Promise<SessionSnapshot> {
+export function normalizeSnapshot(snapshot: SessionSnapshot): SessionSnapshot {
   const question = snapshot.currentQuestion
-  // The session id narrows the participant check, so a player only ever gets
-  // URLs for the room they are actually in.
-  const urls = await resolveMedia([question?.media, question?.revealMedia], {
-    sessionId: snapshot.session?.id ?? null,
-  })
-
+  const cached = (media: QuestionMedia | null) => {
+    if (!media?.path) return media
+    const publicUrl = getCachedMediaUrl(media.path)
+    return publicUrl ? { ...media, publicUrl } : withoutMediaUrl(media)
+  }
   const currentQuestion = question
-    ? ({
+    ? {
         ...question,
-        media: attachMediaUrl(question.media, urls),
-        revealMedia: attachMediaUrl(question.revealMedia, urls),
-      } satisfies SessionSnapshot["currentQuestion"])
+        media: cached(question.media),
+        revealMedia: cached(question.revealMedia),
+      }
     : null
 
   return {

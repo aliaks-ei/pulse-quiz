@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue"
-import { AnimatePresence, motion } from "motion-v"
+import { computed, ref, watch } from "vue"
+import { motion } from "motion-v"
 import { useI18n } from "vue-i18n"
 import { useRouter } from "vue-router"
 
@@ -17,6 +17,7 @@ import Button from "@/components/ui/Button.vue"
 import SurfacePanel from "@/components/ui/SurfacePanel.vue"
 import { useMotionPreferences } from "@/composables/useMotionPreferences"
 import { useSessionLifecycle } from "@/composables/useSessionLifecycle"
+import { usePhaseDeadline } from "@/composables/usePhaseDeadline"
 import { useSessionTimer } from "@/composables/useSessionTimer"
 import { serverNow } from "@/stores/serverClock"
 import { localizedText } from "@/i18n"
@@ -70,12 +71,17 @@ const timerEndIso = computed(() => {
     return sessionStore.session?.questionEndsAt ?? null
   return sessionStore.session?.phaseEndsAt ?? null
 })
-const phaseTimer = useSessionTimer(timerEndIso)
+const expired = usePhaseDeadline(timerEndIso)
+const { remainingMs: preparationMs } = useSessionTimer(() =>
+  isQuestionActive.value ? timerStartIso.value : null,
+)
+const preparing = computed(() => preparationMs.value > 0)
 
 const answerLocked = computed(
   () =>
     isHost.value ||
-    phaseTimer.remainingMs.value <= 0 ||
+    preparing.value ||
+    expired.value ||
     !canSubmitAnswer({
       phase: sessionStore.session?.phase,
       questionEndsAt: sessionStore.session?.questionEndsAt,
@@ -159,60 +165,6 @@ watch(
   },
   { immediate: true },
 )
-
-// The server advances a phase only when a request reaches it after the
-// deadline. A refresh that lands a moment early changes nothing, so retry
-// until the phase moves on instead of waiting for the next heartbeat.
-const DEADLINE_RETRY_MS = 1000
-const DEADLINE_RETRY_LIMIT = 5
-let deadlineRetryId: number | null = null
-
-function clearDeadlineRetry() {
-  if (deadlineRetryId !== null) {
-    window.clearTimeout(deadlineRetryId)
-    deadlineRetryId = null
-  }
-}
-
-async function refreshAfterDeadline(attempt = 0) {
-  clearDeadlineRetry()
-  const deadline = timerEndIso.value
-  if (!deadline || sessionStore.session?.isPaused) return
-
-  await sessionStore.refreshSession().catch(() => {
-    // The session view already surfaces sync errors from store state.
-  })
-
-  if (
-    attempt < DEADLINE_RETRY_LIMIT &&
-    timerEndIso.value === deadline &&
-    phaseTimer.remainingMs.value === 0 &&
-    !sessionStore.session?.isPaused &&
-    phase.value !== "finished"
-  ) {
-    deadlineRetryId = window.setTimeout(
-      () => void refreshAfterDeadline(attempt + 1),
-      DEADLINE_RETRY_MS,
-    )
-  }
-}
-
-watch(
-  () => phaseTimer.remainingMs.value,
-  (remainingMs, previousMs) => {
-    if (
-      previousMs > 0 &&
-      remainingMs === 0 &&
-      !sessionStore.session?.isPaused &&
-      sessionStore.session &&
-      phase.value !== "finished"
-    ) {
-      void refreshAfterDeadline()
-    }
-  },
-)
-
-onUnmounted(clearDeadlineRetry)
 
 async function submitAnswer(optionId: string) {
   if (
@@ -329,16 +281,21 @@ async function playAgain() {
     />
 
     <div v-else class="relative h-[100svh] max-h-[100svh] overflow-hidden">
-      <AnimatePresence mode="wait">
+      <div
+        v-if="preparing"
+        class="absolute inset-0 grid place-items-center text-3xl font-bold"
+      >
+        {{ t("questionPhase.questionNumber", { current: questionNumber }) }}
+      </div>
+      <div :inert="preparing || undefined" :class="{ invisible: preparing }">
         <motion.div
           :key="phaseViewKey"
           class="h-[100svh] max-h-[100svh]"
           :class="isFinished ? 'overflow-y-auto' : 'overflow-hidden'"
-          :initial="{ opacity: 0, y: 18 }"
+          :initial="isQuestionActive ? false : { opacity: 0, y: 6 }"
           :animate="{ opacity: 1, y: 0 }"
-          :exit="{ opacity: 0, y: -14 }"
           :transition="{
-            duration: motionPreferences.useGentleMotion.value ? 0.2 : 0.34,
+            duration: motionPreferences.useGentleMotion.value ? 0 : 0.14,
             ease: [0.22, 1, 0.36, 1],
           }"
         >
@@ -465,12 +422,12 @@ async function playAgain() {
             </template>
           </FinalResultsPanel>
         </motion.div>
-      </AnimatePresence>
+      </div>
 
       <ConnectionIndicator :status="sessionStore.realtimeStatus" />
 
       <HostControls
-        v-if="isHost && !isFinished && !isAnswerTransition"
+        v-if="isHost && !isFinished && !isAnswerTransition && !preparing"
         :advance-label="advanceLabel"
         :is-question-active="isQuestionActive"
         :can-pause="canPause"

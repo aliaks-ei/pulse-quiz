@@ -83,6 +83,8 @@ async function startGame() {
   startError.value = null
   try {
     await gameService.startGameplay(sessionStore.session.id)
+    if (sessionStore.session?.phase === "lobby")
+      await sessionStore.refreshSession()
   } catch (error) {
     startError.value = getUserFacingError(error, "lobbyView.startError")
   } finally {

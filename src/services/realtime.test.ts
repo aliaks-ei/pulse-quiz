@@ -16,6 +16,8 @@ import {
 
 const handlers = () => ({
   onSessionChange: vi.fn(),
+  onQuestion: vi.fn(),
+  onQuestionChannelStatus: vi.fn(),
   onPlayerChange: vi.fn(),
   onAnswerChange: vi.fn(),
 })
@@ -75,9 +77,22 @@ describe("subscribeToSession", () => {
     expect(h.onAnswerChange).toHaveBeenCalledWith(payload)
   })
 
+  it("receives private questions independently from the fallback feed", () => {
+    const h = handlers()
+    subscribeToSession("s-1", "p-1", h)
+    const name = "quiz-question:s-1"
+    expect(getChannel(name)?.options).toEqual({ config: { private: true } })
+    emitChannelStatus(name, "SUBSCRIBED")
+    expect(h.onQuestionChannelStatus).toHaveBeenLastCalledWith(true)
+    getChannel(name)?.handlers[0]?.callback({ payload: { revision: 3 } })
+    expect(h.onQuestion).toHaveBeenCalledWith({ revision: 3 })
+    emitChannelStatus(name, "CHANNEL_ERROR")
+    expect(h.onQuestionChannelStatus).toHaveBeenLastCalledWith(false)
+  })
+
   it("removes every channel on teardown", async () => {
     const teardown = subscribeToSession("s-1", "p-1", handlers())
     await teardown()
-    expect(mockCalls.removeChannel).toHaveLength(3)
+    expect(mockCalls.removeChannel).toHaveLength(4)
   })
 })

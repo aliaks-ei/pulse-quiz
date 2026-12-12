@@ -124,6 +124,54 @@ $$;
 
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-00000000a002","role":"authenticated","is_anonymous":true}', true);
+reset role;
+do $$
+declare
+  room public.live_sessions;
+  body jsonb;
+begin
+  select * into strict room from public.live_sessions
+  where id = current_setting('pq.session')::uuid;
+  if room.question_started_at <= now() or room.question_ends_at - room.question_started_at
+    <> make_interval(secs => (select duration_seconds from public.questions
+      where id = '00000000-0000-0000-0000-00000000c001')) then
+    raise exception 'The preparation window cut into answering time';
+  end if;
+  select payload into strict body from realtime.messages
+    where topic = 'quiz-question:' || room.id::text and event = 'question' and private;
+  if body #>> '{question,prompt}' is distinct from 'First'
+    or body -> 'question' ?| array['correctOptionId', 'revealText', 'revealMedia']
+    or (body ->> 'revision')::bigint is distinct from room.phase_revision
+    or (body ->> 'startedAt')::timestamptz is distinct from room.question_started_at then
+    raise exception 'Invalid private question broadcast';
+  end if;
+end;
+$$;
+
+-- Make the early-submission check deterministic even on a slow runner.
+update public.live_sessions set question_started_at = clock_timestamp() + interval '2 seconds'
+where id = current_setting('pq.session')::uuid;
+set local role authenticated;
+-- The browser cannot open the question early by claiming a future clock.
+do $$
+begin
+  perform public.submit_answer(
+    current_setting('pq.session')::uuid,
+    '00000000-0000-0000-0000-00000000c001',
+    '00000000-0000-0000-0000-00000000d011',
+    (extract(epoch from now()) * 1000)::bigint + 5000
+  );
+  raise exception 'An answer was accepted before the scheduled start';
+exception when others then
+  if sqlerrm not like 'This question is no longer%' then raise; end if;
+end;
+$$;
+
+reset role;
+-- Move this fixture past the preparation window without sleeping.
+update public.live_sessions set question_started_at = now() - interval '1 second'
+where id = current_setting('pq.session')::uuid;
+set local role authenticated;
 select public.submit_answer(
   current_setting('pq.session')::uuid,
   '00000000-0000-0000-0000-00000000c001',

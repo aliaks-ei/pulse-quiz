@@ -18,6 +18,7 @@ type QueryResult = { data: unknown; error: unknown }
 export type RecordedCall = { name: string; params: unknown }
 
 export interface MockChannel {
+  options?: unknown
   name: string
   handlers: Array<{ config: unknown; callback: (payload: unknown) => void }>
   statusCallback?: (status: string) => void
@@ -316,8 +317,9 @@ export const supabaseMock = {
     },
   },
 
-  channel(name: string) {
+  channel(name: string, options?: unknown) {
     const channel = createChannel(name)
+    channel.options = options
     state.channels.set(name, channel)
     return channel
   },

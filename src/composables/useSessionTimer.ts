@@ -1,36 +1,25 @@
-import { useIntervalFn } from "@vueuse/core"
 import { computed, ref, toValue, watchEffect, type MaybeRefOrGetter } from "vue"
 
 import { serverNow } from "@/stores/serverClock"
 
+// Schedule the exact deadline, including the fractional first second.
+// Reading serverNow in the effect also re-arms the timeout on clock correction.
 export function useSessionTimer(targetIso: MaybeRefOrGetter<string | null>) {
-  const now = ref(serverNow())
-  const { pause, resume } = useIntervalFn(
-    () => {
-      now.value = serverNow()
-    },
-    500,
-    { immediate: false },
-  )
-
+  const remainingMs = ref(0)
   watchEffect((onCleanup) => {
-    pause()
-
     const target = toValue(targetIso)
-    if (!target) return
-
-    now.value = serverNow()
-    resume()
-
-    onCleanup(pause)
+    const deadline = target ? Date.parse(target) : NaN
+    let timeout: ReturnType<typeof setTimeout>
+    const update = () => {
+      const ms = Number.isFinite(deadline)
+        ? Math.max(0, deadline - serverNow())
+        : 0
+      remainingMs.value = ms
+      if (ms > 0) timeout = setTimeout(update, ms % 1000 || 1000)
+    }
+    update()
+    onCleanup(() => clearTimeout(timeout))
   })
-
-  const remainingMs = computed(() => {
-    const target = toValue(targetIso)
-    if (!target) return 0
-    return Math.max(0, new Date(target).getTime() - now.value)
-  })
-
   return {
     remainingMs,
     remainingSeconds: computed(() => Math.ceil(remainingMs.value / 1000)),
