@@ -122,26 +122,38 @@ async function readFunctionError(error: unknown): Promise<Error> {
 // Question media lives in a private bucket, so a row carries a path and the
 // playable URL is minted per caller. Paths are gathered per game or per snapshot
 // and resolved in one batch, then attached synchronously from the result.
+//
+// A URL that arrives with the row is never reused: presigned URLs expire after
+// two hours, and older rows hold legacy Storage URLs that stop working once the
+// bytes leave that bucket. The path is the only durable reference.
 function collectMediaPaths(
   medias: Array<QuestionMedia | null | undefined>,
 ): string[] {
   const paths = new Set<string>()
 
   for (const media of medias) {
-    if (media?.path && !media.publicUrl) paths.add(media.path)
+    if (media?.path) paths.add(media.path)
   }
 
   return [...paths]
+}
+
+export function withoutMediaUrl(media: QuestionMedia | null | undefined) {
+  if (!media) return null
+
+  const stored = { ...media }
+  delete stored.publicUrl
+  return stored
 }
 
 function attachMediaUrl(
   media: QuestionMedia | null,
   urls: Map<string, string>,
 ) {
-  if (!media?.path || media.publicUrl) return media
+  if (!media?.path) return media
 
   const publicUrl = urls.get(media.path)
-  return publicUrl ? { ...media, publicUrl } : media
+  return publicUrl ? { ...media, publicUrl } : withoutMediaUrl(media)
 }
 
 async function resolveMedia(
@@ -481,6 +493,9 @@ export const gameService = {
         .map((question) => ({
           ...question,
           sectionId: section.id,
+          // The URL is minted per viewer and expires; only the path is stored.
+          media: withoutMediaUrl(question.media),
+          revealMedia: withoutMediaUrl(question.revealMedia),
           promptI18n: denormalizeI18nMap(question.promptI18n),
           revealTextI18n: denormalizeI18nMap(question.revealTextI18n),
           options: question.options.map((option) => ({

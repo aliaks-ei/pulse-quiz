@@ -23,6 +23,7 @@ import SelectField from "@/components/ui/SelectField.vue"
 import Skeleton from "@/components/ui/Skeleton.vue"
 import StepProgress from "@/components/ui/StepProgress.vue"
 import Textarea from "@/components/ui/Textarea.vue"
+import { useMediaSource } from "@/composables/useMediaSource"
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heicImage"
 import { detectMediaKind } from "@/lib/mediaKind"
 import { readMediaDimensions } from "@/lib/mediaDimensions"
@@ -148,6 +149,8 @@ function editQuestionIssue(id: string, target: string) {
 }
 
 const revealPreview = computed(() => previewMedia("revealMedia"))
+const { src: revealPreviewSrc, onError: onRevealPreviewError } =
+  useMediaSource(revealPreview)
 const revealSummary = computed(() => {
   const hasMedia = Boolean(revealPreview.value)
   const hasNote = Boolean(activeQuestion.value?.revealText?.trim())
@@ -300,9 +303,7 @@ async function replaceMedia(
     const previousPath = question[field]?.path
     question[field] = media
 
-    if (previousPath && previousPath !== media.path) {
-      void gameService.deleteUploadedMedia([previousPath])
-    }
+    if (previousPath !== media.path) store.discardMedia(previousPath)
     void refreshStorageUsage()
   } catch (error) {
     mediaError.value = {
@@ -316,28 +317,15 @@ async function replaceMedia(
   }
 }
 
-async function removeMedia(questionId: string, field: MediaField) {
+function removeMedia(questionId: string, field: MediaField) {
   if (mediaBusy(questionId, field)) return
-  const path = store.questions.find(({ id }) => id === questionId)?.[field]
-    ?.path
-  if (!path) return
+  const question = store.questions.find(({ id }) => id === questionId)
+  const path = question?.[field]?.path
+  if (!question || !path) return
 
   mediaError.value = null
-  const key = `${questionId}:${field}`
-  mediaPending.value.add(key)
-  try {
-    await gameService.deleteUploadedMedia([path])
-    const question = store.questions.find(({ id }) => id === questionId)
-    if (question) question[field] = null
-    void refreshStorageUsage()
-  } catch (error) {
-    mediaError.value = {
-      key,
-      message: getUserFacingError(error, "gameBuilderView.removeMediaError"),
-    }
-  } finally {
-    mediaPending.value.delete(key)
-  }
+  question[field] = null
+  store.discardMedia(path)
 }
 
 function updateCorrectOption(questionIndex: number, optionId: string) {
@@ -795,10 +783,11 @@ function updateQuestionPoints(event: Event) {
                         revealPreview?.kind === 'image' &&
                         revealPreview.publicUrl
                       "
-                      :src="revealPreview.publicUrl"
+                      :src="revealPreviewSrc"
                       alt=""
                       loading="lazy"
                       class="hidden h-8 w-6 shrink-0 rounded object-cover min-[360px]:block group-open:hidden"
+                      @error="onRevealPreviewError"
                     />
                     {{ revealSummary }}
                   </span>

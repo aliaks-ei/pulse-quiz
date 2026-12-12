@@ -1,12 +1,48 @@
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { getAppLocale, setAppLocale } from "@/i18n"
+import { gameService } from "@/services/gameService"
 import { useGameBuilderStore } from "@/stores/gameBuilder"
 
 describe("gameBuilder store", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("releases replaced media only after the quiz is saved", async () => {
+    vi.spyOn(gameService, "saveGame").mockResolvedValue("game-1")
+    const release = vi
+      .spyOn(gameService, "deleteUploadedMedia")
+      .mockResolvedValue()
+    const store = useGameBuilderStore()
+    store.reset()
+    store.questions[0].media = { kind: "image", path: "assets/new.webp" }
+
+    store.discardMedia("assets/old.webp")
+    store.discardMedia("assets/new.webp")
+    expect(release).not.toHaveBeenCalled()
+
+    await store.save()
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1))
+    expect(release).toHaveBeenCalledWith(["assets/old.webp"])
+  })
+
+  it("keeps discarded media when the save fails", async () => {
+    vi.spyOn(gameService, "saveGame").mockRejectedValue(new Error("offline"))
+    const release = vi
+      .spyOn(gameService, "deleteUploadedMedia")
+      .mockResolvedValue()
+    const store = useGameBuilderStore()
+    store.reset()
+    store.discardMedia("assets/old.webp")
+
+    await expect(store.save()).rejects.toThrow("offline")
+    expect(release).not.toHaveBeenCalled()
   })
 
   it("starts with empty i18n for every field", () => {

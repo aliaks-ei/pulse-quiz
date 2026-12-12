@@ -7,6 +7,7 @@ import AvatarPortrait from "@/components/avatars/AvatarPortrait.vue"
 import MediaAsset from "@/components/media/MediaAsset.vue"
 import AnswerOption from "@/components/play/AnswerOption.vue"
 import SessionTimer from "@/components/play/SessionTimer.vue"
+import { useMediaSource } from "@/composables/useMediaSource"
 import { localizedText } from "@/i18n"
 import { defaultAppLocale, type AppLocale } from "@/i18n/locale"
 import { useSessionStore } from "@/stores/session"
@@ -236,6 +237,8 @@ const revealLeaderboard = computed(() =>
 const playerPhoto = computed(() =>
   questionVisual.value?.kind === "image" ? questionVisual.value : null,
 )
+const { src: playerPhotoSrc, onError: onPlayerPhotoError } =
+  useMediaSource(playerPhoto)
 const playerPhotoStyle = computed(() => ({
   "--media-ratio": String(questionRatio.value ?? FALLBACK_MEDIA_RATIO),
   maxHeight: `calc((min(100vw, 36rem) - 2rem) / ${questionRatio.value ?? FALLBACK_MEDIA_RATIO})`,
@@ -710,9 +713,10 @@ function playerOptionState(optionId: string) {
       @click.self="closePhoto"
     >
       <img
-        :src="playerPhoto.publicUrl"
+        :src="playerPhotoSrc"
         :alt="t('questionPhase.questionMediaAlt')"
         class="max-h-full max-w-full rounded-[0.75rem] object-contain"
+        @error="onPlayerPhotoError"
       />
       <button
         type="button"

@@ -8,6 +8,7 @@ vi.mock("@/services/supabase", async () => {
 import {
   clearMediaUrlCache,
   getCachedMediaUrl,
+  refreshMediaUrl,
   resolveMediaUrl,
   resolveMediaUrls,
 } from "@/lib/mediaUrl"
@@ -153,5 +154,25 @@ describe("resolveMediaUrls", () => {
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining("function is down"),
     )
+  })
+
+  it("mints a new URL when the cached one stopped loading", async () => {
+    setFunctionResult("media-url", issued(["assets/a.webp"]))
+    await resolveMediaUrls(["assets/a.webp"])
+
+    const expiresAt = Math.floor(Date.now() / 1000) + TWO_HOURS_S
+    setFunctionResult("media-url", {
+      data: {
+        urls: {
+          "assets/a.webp": { url: "https://r2.example/fresh", expiresAt },
+        },
+      },
+      error: null,
+    })
+
+    await expect(refreshMediaUrl("assets/a.webp")).resolves.toBe(
+      "https://r2.example/fresh",
+    )
+    expect(functionCalls()).toHaveLength(2)
   })
 })
