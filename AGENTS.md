@@ -19,6 +19,7 @@ If the Supabase env vars are missing, the app still boots with placeholder value
 ## Commands
 
 - `npm run dev`: start the Vite dev server
+- `npm run dev:mock`: start the Vite dev server on the in-browser mock backend in [`src/mocks`](src/mocks), with no Supabase project
 - `npm run build`: type-check and build production assets
 - `npm run type-check`: run TypeScript checks without emitting files
 - `npm run lint`: run ESLint across the repo
@@ -39,6 +40,7 @@ Run `npm run type-check`, `npm run lint`, and `npm run format` after code change
 - [`src/services`](src/services): Supabase client, RPC calls, and realtime subscriptions
 - [`src/composables`](src/composables): reusable composition logic
 - [`src/lib`](src/lib): shared client helpers, auth bootstrap, local storage helpers, and their Vitest coverage
+- [`src/mocks`](src/mocks): mock-mode backend (fake Supabase client, seed data, test-card pictures, dev panel), swapped in by `vite --mode mock`
 - [`src/types/domain.ts`](src/types/domain.ts): shared domain model types
 - [`src/types/db-rows.ts`](src/types/db-rows.ts): typed Supabase row shapes used when normalizing RPC and query results
 - [`src/assets/main.css`](src/assets/main.css): global theme tokens and shared utility classes
@@ -70,6 +72,7 @@ Run `npm run type-check`, `npm run lint`, and `npm run format` after code change
 - Resume behavior is same-browser only and relies on both Supabase auth persistence and local storage.
 - Client-side guards are not enough for game integrity. If you change answer submission, session advancement, scoring, or host controls, keep enforcement on the Supabase RPC side.
 - Treat schema and RPC changes as application changes, not docs-only edits.
+- When an RPC, snapshot field or phase rule changes, update the mock in [`src/mocks/engine.ts`](src/mocks/engine.ts) to match, so mock mode keeps showing what production shows.
 
 ## Testing And Validation
 
