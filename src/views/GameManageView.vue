@@ -238,7 +238,7 @@ async function deleteTemplate() {
             {{ t("gameManageView.noQuestions") }}
           </p>
 
-          <div class="flex flex-col items-start gap-3 sm:flex-row">
+          <div class="grid gap-3 sm:flex sm:items-start">
             <Button
               v-if="game.questions.length || currentSession"
               :loading="isLaunching"
@@ -261,7 +261,7 @@ async function deleteTemplate() {
 
             <details data-menu class="relative">
               <summary
-                class="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-[0.75rem] border-2 border-field bg-white px-4 font-bold text-foreground hover:bg-secondary [&::-webkit-details-marker]:hidden"
+                class="flex min-h-12 cursor-pointer list-none items-center justify-center gap-2 rounded-[0.75rem] border-2 border-field bg-white px-4 font-bold text-foreground hover:bg-secondary [&::-webkit-details-marker]:hidden"
               >
                 <Ellipsis class="size-5 shrink-0" aria-hidden="true" />
                 {{ t("common.more") }}

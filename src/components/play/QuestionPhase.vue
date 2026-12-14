@@ -10,6 +10,7 @@ import SessionTimer from "@/components/play/SessionTimer.vue"
 import { useMediaSource } from "@/composables/useMediaSource"
 import { localizedText } from "@/i18n"
 import { defaultAppLocale, type AppLocale } from "@/i18n/locale"
+import { cn } from "@/lib/utils"
 import { useSessionStore } from "@/stores/session"
 import type {
   LiveQuizQuestion,
@@ -198,34 +199,73 @@ const hostStageClass = computed(() => {
   if (questionLayout.value === "stack")
     return "grid-rows-[auto_minmax(0,1fr)_auto]"
   if (questionLayout.value === "split")
-    return "grid-rows-[auto_minmax(0,1fr)_auto] md:host-split-columns md:grid-rows-[auto_minmax(0,1fr)]"
+    return "grid-rows-[auto_minmax(0,1fr)_auto] stage:host-split-columns stage:grid-rows-[auto_minmax(0,1fr)]"
   return "grid-rows-[auto_minmax(0,1fr)]"
 })
 const hostPromptClass = computed(() => {
   if (showMediaFocus.value) return "text-[clamp(1.3rem,2.2vw,2.4rem)]"
-  if (questionLayout.value === "stack")
-    return "text-[clamp(1.5rem,2.8vw,3.2rem)]"
+  if (questionLayout.value === "stack") return promptSize.value.stack
   if (questionLayout.value === "split")
-    return "text-[clamp(1.6rem,3.2vw,3.6rem)] md:col-start-2 md:row-start-1"
-  return "text-[clamp(2rem,4.2vw,4.2rem)]"
+    return cn(promptSize.value.split, "stage:col-start-2 stage:row-start-1")
+  return promptSize.value.text
 })
 const hostAnswersClass = computed(() => {
   if (questionLayout.value === "stack")
     return answersFitOneRow.value ? "md:grid-cols-4" : "md:grid-cols-2"
   if (questionLayout.value === "split")
-    return "sm:grid-cols-2 md:col-start-2 md:row-start-2 md:grid-cols-1"
+    return "sm:grid-cols-2 stage:col-start-2 stage:row-start-2 stage:grid-cols-1"
   return "md:grid-cols-2"
 })
-const hostAnswerClass = computed(() =>
-  questionLayout.value === "text"
-    ? "!min-h-[5.5rem] !text-[clamp(1.3rem,2.3vw,2.4rem)]"
-    : "!min-h-[3.75rem] !text-[clamp(1.05rem,1.7vw,1.8rem)]",
+// Long text gets a smaller type step so a whole question still fits a TV
+// and a phone without overlapping the answers.
+const promptLength = computed(() => localizedQuestionPrompt.value.length)
+const longestAnswer = computed(() =>
+  Math.max(0, ...localizedOptions.value.map((o) => o.localizedText.length)),
+)
+const promptSize = computed(() => {
+  if (promptLength.value > 160)
+    return {
+      text: "text-[clamp(1.35rem,2.6vw,2.8rem)]",
+      stack: "text-[clamp(1.2rem,2vw,2.3rem)]",
+      split: "text-[clamp(1.25rem,2.2vw,2.5rem)]",
+    }
+  if (promptLength.value > 80)
+    return {
+      text: "text-[clamp(1.6rem,3.3vw,3.5rem)]",
+      stack: "text-[clamp(1.35rem,2.4vw,2.8rem)]",
+      split: "text-[clamp(1.4rem,2.7vw,3rem)]",
+    }
+  return {
+    text: "text-[clamp(2rem,4.2vw,4.2rem)]",
+    stack: "text-[clamp(1.5rem,2.8vw,3.2rem)]",
+    split: "text-[clamp(1.6rem,3.2vw,3.6rem)]",
+  }
+})
+const playerPromptSizeClass = computed(() => {
+  if (promptLength.value > 160) return "text-[clamp(1.1rem,4.6vw,1.45rem)]"
+  if (promptLength.value > 80) return "text-[clamp(1.25rem,5.4vw,1.8rem)]"
+  return "text-[clamp(1.5rem,6.5vw,2.2rem)]"
+})
+const hostAnswerClass = computed(() => {
+  const long = longestAnswer.value > 40
+  if (questionLayout.value === "text")
+    return long
+      ? "!min-h-[4.5rem] !text-[clamp(1.1rem,1.8vw,1.9rem)]"
+      : "!min-h-[5.5rem] !text-[clamp(1.3rem,2.3vw,2.4rem)]"
+  return long
+    ? "!min-h-[3.5rem] !text-[clamp(1rem,1.4vw,1.5rem)]"
+    : "!min-h-[3.75rem] !text-[clamp(1.05rem,1.7vw,1.8rem)]"
+})
+const revealAnswerSizeClass = computed(() =>
+  (correctOption.value?.localizedText.length ?? 0) > 40
+    ? "!text-[clamp(1.2rem,2vw,2rem)]"
+    : "!text-[clamp(1.5rem,2.6vw,2.6rem)]",
 )
 // With media, the reveal has two zones: the picture on the left, and one
 // column with the answer, the explanation and the top of the leaderboard.
 const revealGridClass = computed(() =>
   revealVisual.value
-    ? "lg:host-split-columns lg:grid-rows-[auto_minmax(0,1fr)] [--media-column-max:60%]"
+    ? "stage-wide:host-split-columns stage-wide:grid-rows-[auto_minmax(0,1fr)] [--media-column-max:60%]"
     : "content-start lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]",
 )
 const revealLeaderboard = computed(() =>
@@ -263,7 +303,7 @@ function playerOptionState(optionId: string) {
   <!-- TV / laptop that everyone looks at -->
   <section
     v-if="isHost"
-    class="flex h-[100svh] max-h-[100svh] w-full min-w-0 flex-col overflow-y-auto pb-28"
+    class="flex h-[100svh] max-h-[100svh] w-full min-w-0 flex-col overflow-y-auto pb-32 sm:pb-28"
   >
     <header
       class="flex items-center gap-4 border-b-2 border-warm-border bg-white px-[clamp(1rem,3vw,3rem)] py-3 text-[clamp(1.1rem,1.6vw,1.6rem)] font-extrabold text-foreground"
@@ -288,17 +328,20 @@ function playerOptionState(optionId: string) {
 
     <div
       v-if="isQuestionActive"
-      class="size-container mx-auto min-h-0 w-full max-w-[90rem] flex-1 px-[clamp(1rem,3vw,3rem)] py-[clamp(0.75rem,2.5vh,2rem)]"
+      class="mx-auto w-full max-w-[90rem] flex-1 px-[clamp(1rem,3vw,3rem)] py-[clamp(0.75rem,2.5vh,2rem)]"
+      :class="questionVisual ? 'stage:size-container stage:min-h-0' : null"
       :style="
         questionRatio ? { '--media-ratio': String(questionRatio) } : undefined
       "
     >
       <div
-        class="grid h-full grid-cols-1 gap-x-[clamp(1.25rem,3vw,3rem)] gap-y-[clamp(0.75rem,2.2vh,1.5rem)]"
-        :class="hostStageClass"
+        class="grid min-h-full grid-cols-1 gap-x-[clamp(1.25rem,3vw,3rem)] gap-y-[clamp(0.75rem,2.2vh,1.5rem)]"
+        :class="[hostStageClass, questionVisual ? 'stage:h-full' : null]"
       >
         <div class="grid min-w-0 content-start gap-3" :class="hostPromptClass">
-          <h1 class="break-words font-extrabold leading-[1.12] text-foreground">
+          <h1
+            class="font-extrabold leading-[1.12] text-foreground [overflow-wrap:anywhere] hyphens-auto"
+          >
             {{ localizedQuestionPrompt }}
           </h1>
           <MediaAsset
@@ -311,10 +354,10 @@ function playerOptionState(optionId: string) {
 
         <div
           v-if="questionVisual"
-          class="size-container relative min-h-0 min-w-0"
+          class="size-container relative min-h-0 min-w-0 not-stage:h-[min(40svh,22rem)]"
           :class="
             questionLayout === 'split' && !showMediaFocus
-              ? 'md:col-start-1 md:row-span-2 md:row-start-1'
+              ? 'stage:col-start-1 stage:row-span-2 stage:row-start-1'
               : null
           "
         >
@@ -373,7 +416,10 @@ function playerOptionState(optionId: string) {
 
     <div
       v-else
-      class="size-container mx-auto min-h-0 w-full max-w-[90rem] flex-1 px-[clamp(1rem,3vw,3rem)] py-[clamp(0.75rem,2.5vh,2rem)]"
+      class="mx-auto w-full max-w-[90rem] flex-1 px-[clamp(1rem,3vw,3rem)] py-[clamp(0.75rem,2.5vh,2rem)]"
+      :class="
+        revealVisual ? 'stage-wide:size-container stage-wide:min-h-0' : null
+      "
       :style="
         revealRatio ? { '--media-ratio': String(revealRatio) } : undefined
       "
@@ -381,12 +427,12 @@ function playerOptionState(optionId: string) {
       aria-live="polite"
     >
       <div
-        class="grid h-full grid-cols-1 gap-x-[clamp(1.5rem,3vw,3rem)] gap-y-[clamp(1rem,2.5vh,2rem)]"
-        :class="revealGridClass"
+        class="grid grid-cols-1 gap-x-[clamp(1.5rem,3vw,3rem)] gap-y-[clamp(1rem,2.5vh,2rem)]"
+        :class="[revealGridClass, revealVisual ? 'stage-wide:h-full' : null]"
       >
         <div
           v-if="revealVisual"
-          class="size-container relative h-[40svh] min-w-0 lg:row-span-2 lg:h-auto"
+          class="size-container relative h-[min(36svh,20rem)] min-w-0 stage-wide:row-span-2 stage-wide:h-auto"
         >
           <div
             class="media-fit-box absolute inset-0 mx-auto mb-auto overflow-hidden rounded-[1rem] bg-muted"
@@ -409,7 +455,7 @@ function playerOptionState(optionId: string) {
         <div class="grid min-w-0 content-start gap-4">
           <div class="grid min-w-0 gap-3">
             <p
-              class="text-[clamp(1.1rem,1.6vw,1.6rem)] font-bold text-[color:var(--text-muted)]"
+              class="line-clamp-3 text-[clamp(1rem,1.5vw,1.5rem)] font-bold text-[color:var(--text-muted)] [overflow-wrap:anywhere]"
             >
               {{ localizedQuestionPrompt }}
             </p>
@@ -422,7 +468,8 @@ function playerOptionState(optionId: string) {
               v-if="correctOption"
               :index="correctOption.index"
               presentation="host"
-              class="!min-h-[5.5rem] !text-[clamp(1.5rem,2.6vw,2.6rem)]"
+              class="!min-h-[4.5rem]"
+              :class="revealAnswerSizeClass"
             >
               {{ correctOption.localizedText }}
               <template #badge>
@@ -449,8 +496,12 @@ function playerOptionState(optionId: string) {
 
         <div
           v-if="leaderboard.length"
-          class="grid min-h-0 min-w-0 content-start gap-3"
-          :class="revealVisual ? 'lg:col-start-2 lg:row-start-2' : null"
+          class="grid min-h-0 min-w-0 content-start gap-2"
+          :class="
+            revealVisual
+              ? 'stage-wide:col-start-2 stage-wide:row-start-2 stage-wide:overflow-y-auto'
+              : null
+          "
         >
           <h2
             class="font-extrabold text-foreground"
@@ -462,15 +513,15 @@ function playerOptionState(optionId: string) {
           >
             {{ t("leaderboardPhase.title") }}
           </h2>
-          <ol class="grid gap-2">
+          <ol class="grid gap-1.5">
             <li
               v-for="entry in revealLeaderboard"
               :key="entry.playerId"
-              class="grid grid-cols-[2.5rem_auto_1fr_auto] items-center gap-3 rounded-[0.85rem] border-2 border-warm-border bg-white px-3 font-extrabold text-foreground"
+              class="grid grid-cols-[1.75rem_auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[0.75rem] border-2 border-warm-border bg-white px-2.5 py-1 font-extrabold text-foreground"
               :class="
                 revealVisual
-                  ? 'py-1.5 text-[clamp(1rem,1.4vw,1.4rem)]'
-                  : 'py-2 text-[clamp(1.1rem,1.6vw,1.6rem)]'
+                  ? 'text-[clamp(1rem,1.3vw,1.35rem)]'
+                  : 'text-[clamp(1.05rem,1.5vw,1.5rem)]'
               "
             >
               <span class="text-center text-[color:var(--text-muted)]">
@@ -480,10 +531,10 @@ function playerOptionState(optionId: string) {
                 :avatar-key="entry.avatarKey"
                 :avatar-asset-path="entry.avatarAssetPath"
                 :alt="entry.displayName"
-                size="sm"
+                size="xs"
               />
               <span class="truncate">{{ entry.displayName }}</span>
-              <span>{{ entry.score }}</span>
+              <span class="tabular-nums">{{ entry.score }}</span>
             </li>
           </ol>
         </div>
@@ -518,7 +569,7 @@ function playerOptionState(optionId: string) {
 
       <p
         v-if="selectedOption"
-        class="notice notice-ok"
+        class="notice notice-ok !py-2.5 text-[0.95rem] leading-snug"
         role="status"
         aria-live="polite"
       >
@@ -526,7 +577,7 @@ function playerOptionState(optionId: string) {
           {{ t("common.saving") }}
         </template>
         <template v-else>
-          <Check class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <Check class="size-5 shrink-0" aria-hidden="true" />
           <span>
             <b>{{ t("questionPhase.lockedIn") }}</b>
             {{ t("questionPhase.waitingBody") }}
@@ -538,7 +589,8 @@ function playerOptionState(optionId: string) {
       </p>
 
       <h1
-        class="break-words text-[clamp(1.5rem,6.5vw,2.2rem)] font-extrabold leading-[1.15] text-foreground"
+        class="font-extrabold leading-[1.15] text-foreground [overflow-wrap:anywhere] hyphens-auto"
+        :class="playerPromptSizeClass"
       >
         {{ localizedQuestionPrompt }}
       </h1>
@@ -595,10 +647,11 @@ function playerOptionState(optionId: string) {
           {{ option.localizedText }}
           <template v-if="option.id === selectedOption?.id" #badge>
             <span
-              class="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[0.9rem] text-foreground"
+              class="grid size-8 shrink-0 place-items-center rounded-full bg-white text-foreground"
+              :title="t('questionPhase.yourAnswer')"
             >
-              <Check class="size-4" aria-hidden="true" />
-              {{ t("questionPhase.yourAnswer") }}
+              <Check class="size-5" stroke-width="3" aria-hidden="true" />
+              <span class="sr-only">{{ t("questionPhase.yourAnswer") }}</span>
             </span>
           </template>
         </AnswerOption>
@@ -607,12 +660,12 @@ function playerOptionState(optionId: string) {
 
     <div
       v-else-if="isReveal"
-      class="grid gap-4 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4"
+      class="grid gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
       role="status"
       aria-live="polite"
     >
       <div
-        class="grid gap-1 rounded-[1rem] p-5"
+        class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 rounded-[1rem] px-4 py-3"
         :class="{
           'bg-success-surface text-success-text': revealStatus === 'correct',
           'bg-danger-surface text-[#7a1f1f]': revealStatus === 'incorrect',
@@ -620,7 +673,7 @@ function playerOptionState(optionId: string) {
         }"
       >
         <span
-          class="mb-2 grid size-14 place-items-center rounded-full text-white"
+          class="row-span-2 grid size-12 place-items-center rounded-full text-white"
           :class="{
             'bg-success': revealStatus === 'correct',
             'bg-destructive': revealStatus === 'incorrect',
@@ -630,20 +683,20 @@ function playerOptionState(optionId: string) {
         >
           <Check
             v-if="revealStatus === 'correct'"
-            class="size-8"
+            class="size-7"
             stroke-width="3"
           />
           <X
             v-else-if="revealStatus === 'incorrect'"
-            class="size-8"
+            class="size-7"
             stroke-width="3"
           />
-          <Clock v-else class="size-8" stroke-width="3" />
+          <Clock v-else class="size-7" stroke-width="3" />
         </span>
-        <h1 class="text-[2rem] font-extrabold leading-tight">
+        <h1 class="text-[1.6rem] font-extrabold leading-tight">
           {{ t(`questionPhase.${revealStatus}`) }}
         </h1>
-        <p class="text-[1.15rem]">
+        <p class="text-[1.05rem] leading-snug [overflow-wrap:anywhere]">
           <template v-if="revealStatus === 'correct'">
             {{
               t(
@@ -666,7 +719,7 @@ function playerOptionState(optionId: string) {
       </div>
 
       <template v-if="revealStatus !== 'correct' && correctOption">
-        <p class="font-extrabold text-foreground">
+        <p class="-mb-1 font-extrabold text-foreground">
           {{ t("questionPhase.rightAnswerWas") }}
         </p>
         <AnswerOption :index="correctOption.index">
@@ -677,7 +730,10 @@ function playerOptionState(optionId: string) {
         {{ correctOption.localizedText }}
       </AnswerOption>
 
-      <div v-if="myEntry" class="panel text-[1.1rem]">
+      <div
+        v-if="myEntry"
+        class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-[1rem] border-2 border-warm-border bg-white px-4 py-3 text-[1.05rem]"
+      >
         <p class="font-extrabold text-foreground">
           {{
             t(
@@ -697,11 +753,10 @@ function playerOptionState(optionId: string) {
         </p>
       </div>
 
-      <p
-        class="flex items-center justify-center gap-2 text-center text-[color:var(--text-muted)]"
-      >
-        <Tv class="size-5" aria-hidden="true" />
-        {{ t("questionPhase.watchTv") }}
+      <p class="text-balance text-center text-[color:var(--text-muted)]">
+        <Tv class="mr-1.5 inline size-5 align-[-0.2em]" aria-hidden="true" />{{
+          t("questionPhase.watchTv")
+        }}
       </p>
     </div>
 

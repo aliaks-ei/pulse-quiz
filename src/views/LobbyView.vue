@@ -103,15 +103,15 @@ async function copyInvite() {
     <header
       class="flex items-center justify-between gap-3 border-b-2 border-warm-border bg-white px-4 py-2.5 md:px-8"
     >
-      <AppLogo :title="localizedGameTitle || undefined" />
-      <div class="flex items-center gap-3">
+      <AppLogo :title="localizedGameTitle || undefined" class="min-w-0" />
+      <div class="flex shrink-0 items-center gap-3">
         <span
           v-if="isHost"
           class="hidden text-lg font-bold text-[color:var(--text-muted)] md:inline"
         >
           {{ t("lobbyView.waitingRoom") }}
         </span>
-        <LanguageSwitcher />
+        <LanguageSwitcher compact />
         <Button v-if="!isHost" to="/" variant="ghost" size="sm">
           <LogOut class="size-5" aria-hidden="true" />
           {{ t("lobbyView.leave") }}
@@ -129,9 +129,9 @@ async function copyInvite() {
 
     <main
       v-if="isHost"
-      class="grid flex-1 gap-8 px-4 py-6 md:grid-cols-[1.2fr_1fr] md:gap-12 md:px-8 md:py-8 xl:px-14"
+      class="grid flex-1 grid-cols-[minmax(0,1fr)] content-start gap-8 px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-32 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:content-stretch lg:gap-12 xl:px-14"
     >
-      <section>
+      <section class="min-w-0">
         <h1 class="app-title font-extrabold text-foreground">
           {{ t("lobbyView.joinTitle") }}
         </h1>
@@ -142,7 +142,7 @@ async function copyInvite() {
                 {{ t("lobbyView.stepWebsite") }}
               </p>
               <p
-                class="mt-1 break-all text-[clamp(1.4rem,2.6vw,2.2rem)] font-extrabold text-foreground"
+                class="mt-1 text-[clamp(1.15rem,5.6vw,2.2rem)] font-extrabold text-foreground [overflow-wrap:anywhere] md:text-[clamp(1.4rem,2.6vw,2.2rem)]"
               >
                 {{ joinAddress }}
               </p>
@@ -154,7 +154,7 @@ async function copyInvite() {
                 {{ t("lobbyView.stepCode") }}
               </p>
               <p
-                class="mt-2 inline-block whitespace-nowrap rounded-[1rem] border-[3px] border-foreground bg-white px-5 py-2 text-[clamp(2.4rem,6vw,5rem)] font-extrabold leading-none tracking-[0.12em] text-foreground"
+                class="mt-2 inline-block max-w-full whitespace-nowrap rounded-[1rem] border-[3px] border-foreground bg-white px-[0.4em] py-2 text-[clamp(1.6rem,8.5vw,5rem)] font-extrabold leading-none tracking-[0.08em] text-foreground md:tracking-[0.12em] lg:text-[clamp(2.4rem,5vw,5rem)]"
                 :aria-label="sessionStore.session?.inviteCode"
               >
                 {{ spacedInviteCode }}
@@ -168,7 +168,7 @@ async function copyInvite() {
             v-if="qrCodeDataUrl"
             :src="qrCodeDataUrl"
             :alt="t('lobbyView.qrAlt')"
-            class="size-36 shrink-0 rounded-[0.75rem] border-2 border-warm-border bg-white p-1.5 md:size-44"
+            class="size-28 shrink-0 rounded-[0.75rem] border-2 border-warm-border bg-white p-1.5 sm:size-36 md:size-44"
           />
           <p class="max-w-[18rem] text-[1.1rem] font-bold">
             {{ t("lobbyView.qrHint") }}
@@ -176,7 +176,7 @@ async function copyInvite() {
         </div>
       </section>
 
-      <section>
+      <section class="min-w-0">
         <h2
           class="flex items-center gap-2 text-[1.5rem] font-extrabold text-foreground"
         >
@@ -196,7 +196,7 @@ async function copyInvite() {
           <li
             v-for="player in visiblePlayers"
             :key="player.id"
-            class="flex items-center gap-3 rounded-full border-2 border-warm-border bg-white p-1.5 pr-5"
+            class="flex max-w-full min-w-0 items-center gap-3 rounded-full border-2 border-warm-border bg-white p-1.5 pr-5"
           >
             <AvatarPortrait
               :avatar-key="player.avatarKey"
@@ -205,7 +205,7 @@ async function copyInvite() {
               size="sm"
               class="!rounded-full"
             />
-            <span class="text-[1.15rem] font-bold text-foreground">
+            <span class="truncate text-[1.15rem] font-bold text-foreground">
               {{ player.displayName }}
             </span>
             <span
@@ -248,39 +248,36 @@ async function copyInvite() {
       </p>
     </main>
 
-    <footer
-      v-if="isHost"
-      class="sticky bottom-0 flex flex-wrap items-center gap-3 bg-foreground px-4 py-3 text-[#f5ece3] md:gap-5 md:px-8"
-    >
-      <span class="hidden text-lg font-bold sm:inline">
-        {{ t("lobbyView.whenReady") }}
-      </span>
-      <Button
-        size="lg"
-        class="!bg-[#e8885c] !text-foreground hover:!bg-[#f19a70]"
-        :loading="isStarting"
-        :disabled="sessionStore.isSyncing"
-        @click="startGame"
-      >
-        <Play v-if="!isStarting" class="size-5" aria-hidden="true" />
-        {{ t("common.startGame") }}
-      </Button>
-      <span class="flex-1" />
-      <Button
-        variant="secondary"
-        class="!border-[#a8968a] !bg-transparent !text-[#f5ece3] hover:!bg-white/10"
-        aria-live="polite"
-        @click="copyInvite"
-      >
-        <Copy class="size-5" aria-hidden="true" />
-        {{ inviteCopied ? t("common.linkCopied") : t("common.copyLink") }}
-      </Button>
-      <EndGameControl
-        v-if="sessionStore.session"
-        :session-id="sessionStore.session.id"
-        :game-id="sessionStore.game?.id ?? null"
-        @error="startError = $event"
-      />
+    <footer v-if="isHost" class="host-bar fixed inset-x-0 bottom-0 z-40">
+      <div class="host-bar-row">
+        <EndGameControl
+          v-if="sessionStore.session"
+          :session-id="sessionStore.session.id"
+          :game-id="sessionStore.game?.id ?? null"
+          @error="startError = $event"
+        />
+        <Button
+          variant="secondary"
+          class="host-bar-secondary"
+          aria-live="polite"
+          @click="copyInvite"
+        >
+          <Copy class="size-5" aria-hidden="true" />
+          <span class="host-bar-label">{{
+            inviteCopied ? t("common.linkCopied") : t("common.copyLink")
+          }}</span>
+        </Button>
+        <Button
+          size="lg"
+          class="host-bar-primary"
+          :loading="isStarting"
+          :disabled="sessionStore.isSyncing"
+          @click="startGame"
+        >
+          <Play v-if="!isStarting" class="size-5 shrink-0" aria-hidden="true" />
+          <span class="truncate">{{ t("common.startGame") }}</span>
+        </Button>
+      </div>
     </footer>
   </div>
 </template>

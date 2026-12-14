@@ -15,7 +15,7 @@ export const enCoreMessages = {
     library: "My quizzes",
     history: "Past games",
     newQuiz: "Make a quiz",
-    editQuiz: "Change questions",
+    editQuiz: "Edit quiz",
     quiz: "Quiz",
     walkthrough: "Try the quiz",
     join: "Join a game",

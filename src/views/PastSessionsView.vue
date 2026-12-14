@@ -113,81 +113,91 @@ onMounted(() => {
         v-for="session in sessions"
         :key="session.sessionId"
         padded="none"
-        class="grid items-center gap-5 px-5 py-5 md:grid-cols-[minmax(16rem,1fr)_minmax(7rem,auto)_minmax(10rem,auto)_auto] md:px-6"
+        class="@container px-5 py-5 md:px-6"
       >
-        <div class="min-w-0">
-          <h2
-            class="truncate text-xl font-semibold tracking-[-0.04em] text-foreground md:text-2xl"
-          >
-            {{ localizedSessionTitle(session) }}
-          </h2>
-          <div class="mt-2 flex flex-wrap items-center gap-2.5">
-            <p class="text-sm text-[color:var(--text-muted)]">
-              {{ timestampLabel(session) }}
-            </p>
-            <Badge
-              :tone="phaseTone(session.phase)"
-              class="px-3 py-1 text-xs normal-case tracking-normal"
+        <div
+          class="grid items-center gap-x-6 gap-y-4 @2xl:grid-cols-[minmax(0,1fr)_auto_minmax(8rem,auto)] @5xl:grid-cols-[minmax(0,1fr)_auto_minmax(8rem,auto)_auto]"
+        >
+          <div class="min-w-0">
+            <h2
+              class="truncate text-xl font-semibold tracking-[-0.04em] text-foreground md:text-2xl"
             >
-              {{ phaseLabel(session.phase) }}
-            </Badge>
-            <span class="soft-pill px-3 py-1 text-xs">
-              {{ t("pastSessionsView.invite", { code: session.inviteCode }) }}
-            </span>
+              {{ localizedSessionTitle(session) }}
+            </h2>
+            <div class="mt-2 flex flex-wrap items-center gap-2.5">
+              <p class="text-sm text-[color:var(--text-muted)]">
+                {{ timestampLabel(session) }}
+              </p>
+              <Badge
+                :tone="phaseTone(session.phase)"
+                class="px-3 py-1 text-xs normal-case tracking-normal"
+              >
+                {{ phaseLabel(session.phase) }}
+              </Badge>
+              <span class="soft-pill px-3 py-1 text-xs">
+                {{ t("pastSessionsView.invite", { code: session.inviteCode }) }}
+              </span>
+            </div>
           </div>
-        </div>
 
-        <div>
-          <p class="text-xs font-semibold text-[color:var(--text-muted)]">
-            {{ t("pastSessionsView.players") }}
-          </p>
-          <p class="mt-1 text-base font-semibold text-foreground">
-            {{ session.playerCount }}
-          </p>
-        </div>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-6 @2xl:contents">
+            <div>
+              <p class="text-xs font-semibold text-[color:var(--text-muted)]">
+                {{ t("pastSessionsView.players") }}
+              </p>
+              <p class="mt-1 text-base font-semibold text-foreground">
+                {{ session.playerCount }}
+              </p>
+            </div>
 
-        <div class="min-w-0">
-          <p class="text-xs font-semibold text-[color:var(--text-muted)]">
-            {{
-              session.phase === "finished"
-                ? t("pastSessionsView.winner")
-                : t("pastSessionsView.topScorer")
-            }}
-          </p>
-          <p class="mt-1 truncate text-base font-semibold text-foreground">
-            {{
-              session.winnerName
-                ? `${session.winnerName} · ${t("pastSessionsView.points", { score: session.topScore })}`
-                : t("pastSessionsView.noScores")
-            }}
-          </p>
-        </div>
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-[color:var(--text-muted)]">
+                {{
+                  session.phase === "finished"
+                    ? t("pastSessionsView.winner")
+                    : t("pastSessionsView.topScorer")
+                }}
+              </p>
+              <p class="mt-1 truncate text-base font-semibold text-foreground">
+                {{
+                  session.winnerName
+                    ? `${session.winnerName} · ${t("pastSessionsView.points", { score: session.topScore })}`
+                    : t("pastSessionsView.noScores")
+                }}
+              </p>
+            </div>
+          </div>
 
-        <div class="flex flex-wrap gap-3 md:justify-end">
-          <Button
-            v-if="session.phase === 'finished'"
-            :to="`/session/${session.sessionId}/results`"
-            size="sm"
+          <div
+            class="grid grid-cols-2 gap-2.5 @lg:grid-cols-[2fr_1fr_1fr] @2xl:col-span-full @2xl:flex @2xl:justify-end @5xl:col-span-1 [&>*]:whitespace-nowrap"
           >
-            {{ t("common.openResults") }}
-          </Button>
-          <Button
-            v-else
-            :to="getCanonicalSessionRoute(session.sessionId, session.phase)"
-            size="sm"
-          >
-            {{ t("common.openRoom") }}
-          </Button>
-          <Button
-            :to="`/games/${session.gameId}`"
-            size="sm"
-            variant="secondary"
-          >
-            {{ t("common.open") }}
-          </Button>
-          <Button size="sm" variant="danger" @click="pendingDelete = session">
-            {{ t("common.delete") }}
-          </Button>
+            <Button
+              v-if="session.phase === 'finished'"
+              :to="`/session/${session.sessionId}/results`"
+              size="sm"
+              class="col-span-2 @lg:col-span-1"
+            >
+              {{ t("common.openResults") }}
+            </Button>
+            <Button
+              v-else
+              :to="getCanonicalSessionRoute(session.sessionId, session.phase)"
+              size="sm"
+              class="col-span-2 @lg:col-span-1"
+            >
+              {{ t("common.openRoom") }}
+            </Button>
+            <Button
+              :to="`/games/${session.gameId}`"
+              size="sm"
+              variant="secondary"
+            >
+              {{ t("common.open") }}
+            </Button>
+            <Button size="sm" variant="danger" @click="pendingDelete = session">
+              {{ t("common.delete") }}
+            </Button>
+          </div>
         </div>
       </SurfacePanel>
     </div>

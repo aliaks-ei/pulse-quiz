@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Layout variants for the live game. A "stage" screen is tall and wide
+   enough to fit the whole phase on one screen, so it can pin the media to
+   the viewport height. Anything smaller (phones, phone landscape) stacks and
+   scrolls instead, so nothing overlaps. */
+@custom-variant stage (@media (min-width: 48rem) and (min-height: 36rem));
+@custom-variant stage-wide (@media (min-width: 64rem) and (min-height: 36rem));
+@custom-variant not-stage (@media (max-width: 47.99rem), (max-height: 35.99rem));
+@custom-variant not-stage-wide (@media (max-width: 63.99rem), (max-height: 35.99rem));
+
 @theme {
   --font-sans:
     "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Helvetica Neue",
@@ -219,17 +228,6 @@
     color: var(--color-text-muted);
   }
 
-  .score-row {
-    @apply relative overflow-hidden rounded-[var(--radius-md)] border-2 px-4 py-3.5;
-    --score-fill: 0%;
-    border-color: var(--color-warm-border);
-    background: linear-gradient(
-      90deg,
-      rgba(163, 70, 31, 0.08) 0 var(--score-fill),
-      #ffffff var(--score-fill) 100%
-    );
-  }
-
   .surface-line {
     border-bottom: 2px solid var(--color-warm-border-soft);
   }
@@ -310,6 +308,104 @@
   .steps > li::before {
     content: counter(step);
     @apply grid size-[2.3rem] place-items-center rounded-full bg-secondary font-bold text-primary;
+  }
+
+  /* Host control bar: the dark strip at the bottom of the lobby and the TV.
+     It stays one row; the timer takes its own row on phones. */
+  .host-bar {
+    @apply bg-foreground px-3 py-2.5 text-[#f5ece3] sm:px-5 md:px-8 md:py-3;
+    padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+  }
+  .host-bar-row {
+    @apply flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3 md:gap-4;
+  }
+  .host-bar-timer {
+    @apply min-w-0 basis-full sm:basis-auto sm:flex-1;
+  }
+  .host-bar-secondary {
+    @apply min-w-11 whitespace-nowrap max-lg:px-3! max-sm:px-2.5!;
+    border-color: #a8968a !important;
+    background: transparent !important;
+    color: #f5ece3 !important;
+  }
+  .host-bar-secondary:hover {
+    background: rgb(255 255 255 / 0.1) !important;
+  }
+  .host-bar-primary {
+    @apply min-w-0 flex-1 whitespace-nowrap max-sm:gap-1.5 max-sm:px-3! max-sm:text-base! lg:ml-auto lg:flex-none;
+    background: #e8885c !important;
+    color: var(--color-foreground) !important;
+  }
+  /* Secondary button labels: icon-only below `lg`, so the bar never
+     overflows on phones and tablets. The text stays for screen readers. */
+  .host-bar-label {
+    @apply max-lg:sr-only;
+  }
+  .host-bar-primary:hover {
+    background: #f19a70 !important;
+  }
+
+  /* Compact scoreboard rows (ScoreList.vue). Sized so ten players fit a
+     phone and a TV. The tint behind a row is its share of the top score. */
+  .score-list {
+    gap: clamp(0.3rem, 0.8vh, 0.55rem);
+  }
+  .score-list-row {
+    @apply relative grid items-center rounded-[0.8rem] border-2 border-warm-border font-extrabold text-foreground;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    column-gap: 0.65rem;
+    padding: 0.3rem 0.75rem 0.3rem 0.4rem;
+    background: linear-gradient(
+      90deg,
+      rgba(163, 70, 31, 0.07) 0 var(--score-fill),
+      #ffffff var(--score-fill) 100%
+    );
+  }
+  .score-list-row.is-current {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgba(163, 70, 31, 0.18);
+  }
+  .score-list-rank {
+    @apply grid place-items-center rounded-full font-extrabold tabular-nums;
+    width: 1.9em;
+    height: 1.9em;
+    font-size: 0.8em;
+  }
+  .score-list-delta {
+    @apply rounded-full bg-muted px-2 py-0.5 tabular-nums text-[color:var(--text-muted)];
+    font-size: 0.75em;
+  }
+  .score-list-delta.is-positive {
+    @apply bg-success-surface text-success-text;
+  }
+  .score-list-score {
+    @apply min-w-[2ch] text-right tabular-nums;
+  }
+  .winner-banner {
+    background:
+      radial-gradient(
+        120% 160% at 0% 0%,
+        rgba(233, 185, 35, 0.22),
+        transparent 60%
+      ),
+      #ffffff;
+  }
+
+  .score-list-player {
+    font-size: 1.05rem;
+  }
+  .score-list-player .score-list-row {
+    min-height: 2.75rem;
+  }
+  .score-list-host {
+    font-size: clamp(1.05rem, 1.1rem + 0.5vw, 1.7rem);
+  }
+  .score-list-host .score-list-row {
+    min-height: clamp(2.5rem, 6vh, 4.25rem);
+  }
+  .score-list-host .score-list-avatar {
+    width: clamp(2rem, 4.6vh, 3.25rem) !important;
+    height: clamp(2rem, 4.6vh, 3.25rem) !important;
   }
 
   .progress-track {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue"
-import { ArrowRight, Camera } from "lucide-vue-next"
+import { ArrowRight, QrCode } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import { useRouter } from "vue-router"
 
@@ -105,10 +105,12 @@ async function openRoom() {
         </Button>
       </form>
 
-      <div class="notice notice-info mt-5">
-        <Camera class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        <p>{{ t("joinLandingView.qrHint") }}</p>
-      </div>
+      <p
+        class="mt-5 flex items-center justify-center gap-2 font-bold text-[color:var(--text-muted)]"
+      >
+        <QrCode class="size-5 shrink-0" aria-hidden="true" />
+        {{ t("joinLandingView.qrHint") }}
+      </p>
     </div>
   </PageShell>
 </template>

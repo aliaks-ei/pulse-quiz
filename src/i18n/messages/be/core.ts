@@ -15,7 +15,7 @@ export const beCoreMessages = {
     library: "Мае квізы",
     history: "Мінулыя гульні",
     newQuiz: "Новы квіз",
-    editQuiz: "Змяніць пытанні",
+    editQuiz: "Рэдагаваць квіз",
     quiz: "Квіз",
     walkthrough: "Паспрабаваць квіз",
     join: "Увайсці ў гульню",

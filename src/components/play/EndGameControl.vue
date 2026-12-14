@@ -44,12 +44,12 @@ async function endGame() {
 <template>
   <Button
     variant="secondary"
-    class="!border-[#a8968a] !bg-transparent !text-[#f5ece3] hover:!bg-white/10"
+    class="host-bar-secondary"
     :disabled="isEnding"
     @click="isConfirmOpen = true"
   >
     <X class="size-5" aria-hidden="true" />
-    {{ t("common.endRoom") }}
+    <span class="host-bar-label">{{ t("common.endRoom") }}</span>
   </Button>
 
   <ConfirmDialog

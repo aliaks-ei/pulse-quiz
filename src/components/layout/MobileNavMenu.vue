@@ -58,7 +58,7 @@ const { start: scheduleCloseCleanup, stop: stopCloseCleanup } = useTimeoutFn(
 )
 
 const buttonClasses =
-  "inline-flex min-h-11 items-center gap-2 rounded-[0.65rem] border-2 border-field bg-white px-3 text-base font-bold text-foreground transition hover:bg-secondary"
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-[0.65rem] border-2 border-field bg-white px-2.5 text-base font-bold text-foreground transition hover:bg-secondary"
 
 const panelClasses =
   "ml-auto flex h-full w-[min(24rem,calc(100vw-3rem))] flex-col border-l-2 border-warm-border bg-white text-foreground shadow-[-18px_0_45px_rgba(58,38,28,0.12)]"
@@ -158,7 +158,6 @@ watch(isOpen, async (open) => {
     >
       <X v-if="isOpen" class="size-5" aria-hidden="true" />
       <Menu v-else class="size-5" aria-hidden="true" />
-      <span>{{ titleLabel }}</span>
     </button>
 
     <Teleport to="body">

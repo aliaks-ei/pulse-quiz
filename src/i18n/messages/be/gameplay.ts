@@ -54,8 +54,7 @@ export const beGameplayMessages = {
     watchTv: "Наступнае пытанне з'явіцца на тэлевізары.",
     waitingKicker: "Адказ захаваны",
     waitingTitle: "Пачакайце астатніх.",
-    waitingBody:
-      "Пачакайце астатніх. Правільны адказ з'явіцца, калі скончыцца час або адкажуць усе.",
+    waitingBody: "Пачакайце астатніх.",
     transitionKicker: "Час скончыўся",
     transitionTitle: "Зараз будзе адказ",
     transitionBody: "Глядзіце на тэлевізар.",
@@ -66,7 +65,6 @@ export const beGameplayMessages = {
   },
   hostControls: {
     kicker: "Кіраванне гульнёй",
-    body: "Адсюль вы кіруеце гульнёй.",
     moving: "Хвілінку...",
     starting: "Запускаем...",
     resume: "Працягнуць",
@@ -103,6 +101,7 @@ export const beGameplayMessages = {
     waitingForHost: "Пачакайце, пакуль пачнецца наступны раўнд.",
   },
   resultsView: {
+    pointsShort: "ачк.",
     youTied: "Вы падзялілі першае месца!",
     playAgainError: "Не ўдалося адкрыць новую гульню. Паспрабуйце яшчэ раз.",
     finished: "Гульня скончылася",

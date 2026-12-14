@@ -228,16 +228,12 @@ async function handleAvatarInput(event: Event) {
           <label for="display-name" class="field-label">
             {{ t("joinView.nameLabel") }}
           </label>
-          <p id="display-name-hint" class="field-hint">
-            {{ t("joinView.nameHint") }}
-          </p>
           <input
             id="display-name"
             v-model="playerStore.displayName"
             type="text"
             autocomplete="given-name"
             maxlength="40"
-            aria-describedby="display-name-hint"
             class="min-h-14 w-full rounded-[0.65rem] border-2 border-field bg-white px-4 text-[1.2rem] text-foreground outline-none focus:outline-3 focus:outline-offset-2 focus:outline-ring"
           />
         </div>

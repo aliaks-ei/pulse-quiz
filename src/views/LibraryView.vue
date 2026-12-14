@@ -172,113 +172,115 @@ onMounted(() => {
         <li
           v-for="game in games"
           :key="game.gameId"
-          class="panel relative grid gap-4 transition-colors hover:border-primary focus-within:border-primary md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+          class="panel @container relative transition-colors hover:border-primary focus-within:border-primary"
         >
-          <p
-            v-if="game.activeSessionId"
-            class="notice notice-ok font-bold md:col-span-2"
-          >
-            <span
-              class="mt-1.5 size-3 shrink-0 rounded-full bg-success"
-              aria-hidden="true"
-            />
-            {{
-              t("libraryView.liveNow", {
-                code: spacedCode(game.activeInviteCode),
-              })
-            }}
-          </p>
-
-          <div class="min-w-0">
-            <h2 class="text-[1.3rem] font-extrabold text-foreground">
-              <RouterLink
-                :to="`/games/${game.gameId}`"
-                class="inline-flex items-center gap-2 [overflow-wrap:anywhere] hover:text-primary after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-3 focus-visible:after:outline-offset-3 focus-visible:after:outline-ring"
-              >
-                <span class="min-w-0">{{ game.title }}</span>
-                <ChevronRight
-                  class="size-5 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-              </RouterLink>
-            </h2>
-            <p class="text-[color:var(--text-muted)]">
-              {{ t("libraryView.questionsCount", game.questionCount) }}
-            </p>
-          </div>
-
           <div
-            class="flex flex-wrap gap-2.5 [&_a]:relative [&_button]:relative [&_summary]:relative"
+            class="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_auto] @4xl:items-center"
           >
-            <template v-if="game.activeSessionId && game.activePhase">
-              <Button
-                :to="
-                  getCanonicalSessionRoute(
-                    game.activeSessionId,
-                    game.activePhase,
-                  )
-                "
-                class="max-md:w-full"
-              >
-                {{ t("common.openRoom") }}
-                <ArrowRight class="size-5" aria-hidden="true" />
-              </Button>
-              <Button variant="secondary" @click="pendingEndSession = game">
-                {{ t("common.endRoom") }}
-              </Button>
-            </template>
-            <template v-else>
-              <Button
-                class="max-md:w-full"
-                :loading="startingGameId === game.gameId"
-                :disabled="startingGameId !== null"
-                @click="startGame(game.gameId)"
-              >
-                <Play
-                  v-if="startingGameId !== game.gameId"
-                  class="size-5"
-                  aria-hidden="true"
-                />
-                {{ t("common.startRoom") }}
-              </Button>
-              <Button :to="`/games/${game.gameId}/edit`" variant="secondary">
-                <Pencil class="size-5" aria-hidden="true" />
-                {{ t("libraryView.editQuiz") }}
-              </Button>
-            </template>
+            <p
+              v-if="game.activeSessionId"
+              class="notice notice-ok font-bold @4xl:col-span-2"
+            >
+              <span
+                class="mt-1.5 size-3 shrink-0 rounded-full bg-success"
+                aria-hidden="true"
+              />
+              {{
+                t("libraryView.liveNow", {
+                  code: spacedCode(game.activeInviteCode),
+                })
+              }}
+            </p>
 
-            <details data-menu class="group md:relative">
-              <summary
-                class="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-[0.75rem] border-2 border-field bg-white px-5 font-bold text-foreground hover:bg-secondary [&::-webkit-details-marker]:hidden"
-              >
-                <Ellipsis class="size-5" aria-hidden="true" />
-                {{ t("common.more") }}
-              </summary>
-              <div
-                class="absolute right-4 z-20 mt-2 grid w-56 max-w-[calc(100%-2rem)] md:right-0 md:max-w-none gap-1 rounded-[0.85rem] border-2 border-warm-border bg-white p-2 shadow-[0_14px_36px_rgba(36,24,18,0.16)]"
-              >
+            <div class="min-w-0">
+              <h2 class="text-[1.3rem] font-extrabold text-foreground">
                 <RouterLink
-                  :to="`/games/${game.gameId}/walkthrough`"
-                  class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
+                  :to="`/games/${game.gameId}`"
+                  class="inline-flex items-center gap-2 [overflow-wrap:anywhere] hover:text-primary after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-3 focus-visible:after:outline-offset-3 focus-visible:after:outline-ring"
                 >
-                  {{ t("gameManageView.walkthrough") }}
+                  <span class="min-w-0">{{ game.title }}</span>
+                  <ChevronRight
+                    class="size-5 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
                 </RouterLink>
-                <RouterLink
-                  v-if="game.activeSessionId"
-                  :to="`/games/${game.gameId}/edit`"
-                  class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
+              </h2>
+              <p class="text-[color:var(--text-muted)]">
+                {{ t("libraryView.questionsCount", game.questionCount) }}
+              </p>
+            </div>
+
+            <div
+              class="grid gap-2.5 @lg:flex @lg:flex-wrap [&_a]:relative [&_button]:relative [&_summary]:relative"
+            >
+              <template v-if="game.activeSessionId && game.activePhase">
+                <Button
+                  :to="
+                    getCanonicalSessionRoute(
+                      game.activeSessionId,
+                      game.activePhase,
+                    )
+                  "
                 >
+                  {{ t("common.openRoom") }}
+                  <ArrowRight class="size-5" aria-hidden="true" />
+                </Button>
+                <Button variant="secondary" @click="pendingEndSession = game">
+                  {{ t("common.endRoom") }}
+                </Button>
+              </template>
+              <template v-else>
+                <Button
+                  :loading="startingGameId === game.gameId"
+                  :disabled="startingGameId !== null"
+                  @click="startGame(game.gameId)"
+                >
+                  <Play
+                    v-if="startingGameId !== game.gameId"
+                    class="size-5"
+                    aria-hidden="true"
+                  />
+                  {{ t("common.startRoom") }}
+                </Button>
+                <Button :to="`/games/${game.gameId}/edit`" variant="secondary">
+                  <Pencil class="size-5" aria-hidden="true" />
                   {{ t("libraryView.editQuiz") }}
-                </RouterLink>
-                <button
-                  type="button"
-                  class="flex min-h-12 items-center rounded-[0.5rem] px-3 text-left font-bold text-destructive hover:bg-danger-surface"
-                  @click="pendingDelete = game"
+                </Button>
+              </template>
+
+              <details data-menu class="group @lg:relative">
+                <summary
+                  class="flex min-h-12 cursor-pointer list-none items-center justify-center gap-2 rounded-[0.75rem] border-2 border-field bg-white px-5 font-bold text-foreground hover:bg-secondary [&::-webkit-details-marker]:hidden"
                 >
-                  {{ t("common.deleteQuiz") }}
-                </button>
-              </div>
-            </details>
+                  <Ellipsis class="size-5" aria-hidden="true" />
+                  {{ t("common.more") }}
+                </summary>
+                <div
+                  class="absolute right-4 z-20 mt-2 grid w-56 max-w-[calc(100%-2rem)] gap-1 @lg:right-0 @lg:max-w-none rounded-[0.85rem] border-2 border-warm-border bg-white p-2 shadow-[0_14px_36px_rgba(36,24,18,0.16)]"
+                >
+                  <RouterLink
+                    :to="`/games/${game.gameId}/walkthrough`"
+                    class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
+                  >
+                    {{ t("gameManageView.walkthrough") }}
+                  </RouterLink>
+                  <RouterLink
+                    v-if="game.activeSessionId"
+                    :to="`/games/${game.gameId}/edit`"
+                    class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
+                  >
+                    {{ t("libraryView.editQuiz") }}
+                  </RouterLink>
+                  <button
+                    type="button"
+                    class="flex min-h-12 items-center rounded-[0.5rem] px-3 text-left font-bold text-destructive hover:bg-danger-surface"
+                    @click="pendingDelete = game"
+                  >
+                    {{ t("common.deleteQuiz") }}
+                  </button>
+                </div>
+              </details>
+            </div>
           </div>
         </li>
       </ul>

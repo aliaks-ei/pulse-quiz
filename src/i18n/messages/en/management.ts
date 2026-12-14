@@ -21,7 +21,7 @@ export const enManagementMessages = {
     room: "Game",
     code: "Code",
     noRoomLive: "No game running",
-    editQuiz: "Change questions",
+    editQuiz: "Edit quiz",
     deleteQuizTitle: "Delete this quiz?",
     deleteQuizDescription:
       "The quiz, its past games, scores and pictures will be deleted. You cannot undo this.",

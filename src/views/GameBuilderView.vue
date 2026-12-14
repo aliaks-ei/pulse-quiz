@@ -27,6 +27,10 @@ import { useMediaSource } from "@/composables/useMediaSource"
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heicImage"
 import { detectMediaKind } from "@/lib/mediaKind"
 import { readMediaDimensions } from "@/lib/mediaDimensions"
+import {
+  ANSWER_TEXT_MAX_LENGTH,
+  QUESTION_PROMPT_MAX_LENGTH,
+} from "@/lib/questionLimits"
 import { getUserFacingError } from "@/lib/userFacingError"
 import { gameService, validateQuestionMediaFile } from "@/services/gameService"
 import { useGameBuilderStore } from "@/stores/gameBuilder"
@@ -503,7 +507,7 @@ function updateQuestionPoints(event: Event) {
           />
         </div>
 
-        <div class="flex flex-wrap justify-end gap-3">
+        <div class="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
           <Button size="lg" @click="step = 2">
             {{ t("gameBuilderView.toQuestions") }}
             <ArrowRight class="size-5" aria-hidden="true" />
@@ -521,7 +525,7 @@ function updateQuestionPoints(event: Event) {
               {{ t("gameBuilderView.questionCount", store.questions.length) }}
             </p>
           </div>
-          <div class="flex flex-wrap gap-2">
+          <div class="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <Button variant="secondary" @click="reviewQuestions">
               {{ t("gameBuilderView.reviewQuestions") }}
             </Button>
@@ -660,8 +664,20 @@ function updateQuestionPoints(event: Event) {
                   id="question-prompt"
                   v-model="activeQuestion.prompt"
                   :rows="2"
+                  :maxlength="QUESTION_PROMPT_MAX_LENGTH"
                   :placeholder="t('gameBuilderView.questionPlaceholder')"
                 />
+                <p
+                  v-if="
+                    activeQuestion.prompt.length >
+                    QUESTION_PROMPT_MAX_LENGTH * 0.8
+                  "
+                  class="field-hint text-right tabular-nums"
+                  aria-live="polite"
+                >
+                  {{ activeQuestion.prompt.length }} /
+                  {{ QUESTION_PROMPT_MAX_LENGTH }}
+                </p>
               </div>
               <QuestionMediaField
                 :key="activeQuestion.id"
@@ -736,6 +752,7 @@ function updateQuestionPoints(event: Event) {
                       v-model="option.text"
                       class="answer-textarea min-h-[48px] resize-none overflow-hidden px-2.5! py-2!"
                       :rows="1"
+                      :maxlength="ANSWER_TEXT_MAX_LENGTH"
                       :placeholder="
                         t('gameBuilderView.answerPlaceholder', {
                           letter: answerLetters[optionIndex],
@@ -908,7 +925,7 @@ function updateQuestionPoints(event: Event) {
               {{ storageWarning }}
             </p>
 
-            <footer class="flex justify-end">
+            <footer class="grid sm:flex sm:justify-end">
               <Button class="min-h-[48px]! px-3!" @click="addNextQuestion">
                 <Plus class="size-5 shrink-0" aria-hidden="true" />
                 {{ t("common.addQuestion") }}
@@ -917,7 +934,7 @@ function updateQuestionPoints(event: Event) {
           </article>
         </div>
         <div
-          class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-warm-border pt-5"
+          class="grid gap-3 border-t-2 border-warm-border pt-5 sm:flex sm:flex-wrap sm:items-center sm:justify-between"
         >
           <Button variant="secondary" @click="step = 1">
             <ArrowLeft class="size-5 shrink-0" aria-hidden="true" />
@@ -1115,7 +1132,7 @@ function updateQuestionPoints(event: Event) {
           {{ saveError }}
         </p>
         <div
-          class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-warm-border pt-5"
+          class="grid gap-3 border-t-2 border-warm-border pt-5 sm:flex sm:flex-wrap sm:items-center sm:justify-between"
         >
           <Button variant="secondary" @click="step = 2">
             <ArrowLeft class="size-5" aria-hidden="true" />

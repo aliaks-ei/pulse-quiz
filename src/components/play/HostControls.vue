@@ -28,16 +28,17 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <!-- One dark bar at the bottom of the TV, always in the same place. -->
+  <!-- One dark bar at the bottom of the TV, always in the same place.
+       Below `sm` the secondary buttons keep only their icons, so the bar
+       stays one row and the main action gets the rest of the width. -->
   <aside
-    class="fixed inset-x-0 bottom-0 z-40 bg-foreground px-4 py-3 text-[#f5ece3] md:px-8"
+    class="host-bar fixed inset-x-0 bottom-0 z-40"
     :aria-label="t('hostControls.kicker')"
   >
-    <div class="flex flex-wrap items-center gap-3 md:gap-5">
-      <slot name="leading" />
+    <div class="host-bar-row">
       <div
         v-if="timerEndIso && !isQuestionActive"
-        class="min-w-48 flex-1 [&_.progress-track]:bg-white/20 [&_p]:text-[#f5ece3]"
+        class="host-bar-timer [&_.progress-track]:bg-white/20 [&_p]:text-[#f5ece3]"
       >
         <SessionTimer
           :start-iso="timerStartIso"
@@ -46,43 +47,49 @@ const { t } = useI18n()
           size="sm"
         />
       </div>
-      <span v-else class="flex-1 text-lg font-bold">
-        {{ isPaused ? t("playView.pausedBanner") : t("hostControls.body") }}
+      <span v-else-if="isPaused" class="host-bar-timer text-lg font-bold">
+        {{ t("playView.pausedBanner") }}
       </span>
+
+      <slot name="leading" />
 
       <template v-if="!isQuestionActive && canPause">
         <Button
           v-if="isPaused"
           :disabled="isResuming"
-          class="!border-[#a8968a] !bg-transparent !text-[#f5ece3] hover:!bg-white/10"
+          class="host-bar-secondary"
           variant="secondary"
           @click="emit('resume')"
         >
           <Play class="size-5" aria-hidden="true" />
-          {{
+          <span class="host-bar-label">{{
             isResuming ? t("hostControls.starting") : t("hostControls.resume")
-          }}
+          }}</span>
         </Button>
         <Button
           v-else
           :disabled="isPausing"
           variant="secondary"
-          class="!border-[#a8968a] !bg-transparent !text-[#f5ece3] hover:!bg-white/10"
+          class="host-bar-secondary"
           @click="emit('pause')"
         >
           <Pause class="size-5" aria-hidden="true" />
-          {{ isPausing ? t("hostControls.pausing") : t("hostControls.pause") }}
+          <span class="host-bar-label">{{
+            isPausing ? t("hostControls.pausing") : t("hostControls.pause")
+          }}</span>
         </Button>
       </template>
 
       <Button
         :loading="isAdvancing"
         size="lg"
-        class="!bg-[#e8885c] !text-foreground hover:!bg-[#f19a70]"
+        class="host-bar-primary"
         @click="emit('advance')"
       >
-        {{ isAdvancing ? t("hostControls.moving") : advanceLabel }}
-        <ArrowRight class="size-5" aria-hidden="true" />
+        <span class="truncate">{{
+          isAdvancing ? t("hostControls.moving") : advanceLabel
+        }}</span>
+        <ArrowRight class="size-5 shrink-0" aria-hidden="true" />
       </Button>
     </div>
 

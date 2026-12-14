@@ -14,7 +14,7 @@ const props = withDefaults(
     avatarKey: AvatarKey
     avatarAssetPath?: string | null
     alt?: string
-    size?: "sm" | "md" | "lg" | "xl"
+    size?: "xs" | "sm" | "md" | "lg" | "xl"
     selected?: boolean
   }>(),
   {
@@ -52,6 +52,7 @@ watch(
 const wrapClass = computed(() =>
   cn(
     "relative shrink-0 overflow-hidden rounded-full border-2 border-warm-border bg-muted",
+    props.size === "xs" && "size-9",
     props.size === "sm" && "size-12",
     props.size === "md" && "size-16",
     props.size === "lg" && "size-20",

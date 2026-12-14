@@ -4,6 +4,7 @@ import { ArrowLeft, Clock, Mail } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton.vue"
 import PageShell from "@/components/layout/PageShell.vue"
 import Button from "@/components/ui/Button.vue"
 import Input from "@/components/ui/Input.vue"
@@ -142,10 +143,7 @@ async function continueWithGoogle() {
           {{ t("authView.or") }}
         </div>
 
-        <Button
-          size="lg"
-          variant="secondary"
-          block
+        <GoogleSignInButton
           :loading="isStartingGoogle"
           @click="continueWithGoogle"
         >
@@ -154,7 +152,7 @@ async function continueWithGoogle() {
               ? t("authView.openingGoogle")
               : t("authView.continueWithGoogle")
           }}
-        </Button>
+        </GoogleSignInButton>
       </template>
 
       <template v-else>
