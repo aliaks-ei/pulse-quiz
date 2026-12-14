@@ -102,16 +102,20 @@ begin
     (stale_avatar_player_id, 'player-avatars', 'avatars/stale.webp', 'ready',
      500, now() - interval '40 days');
 
-  insert into public.live_sessions (id, game_id, title, invite_code, created_by)
-  values (session_id, kept_game_id, 'Still live', 'RET001', second_host_id);
-
+  -- Finished, and inserted before the live room: the room limit counts the
+  -- host's unfinished rooms that already exist.
   insert into public.live_sessions (
-    id, game_id, title, invite_code, created_by, created_at, updated_at
+    id, game_id, title, invite_code, created_by, phase, created_at,
+    updated_at, finished_at
   )
   values (
     quiet_session_id, kept_game_id, 'Long over', 'RET002', second_host_id,
-    now() - interval '40 days', now() - interval '40 days'
+    'finished', now() - interval '40 days', now() - interval '40 days',
+    now() - interval '40 days'
   );
+
+  insert into public.live_sessions (id, game_id, title, invite_code, created_by)
+  values (session_id, kept_game_id, 'Still live', 'RET001', second_host_id);
 
   insert into public.session_players (
     session_id, auth_user_id, display_name, role, joined_at, last_seen_at
