@@ -11,11 +11,15 @@ declare
   abandoned_id constant uuid := '00000000-0000-0000-0000-000000000102';
   seen_player_id constant uuid := '00000000-0000-0000-0000-000000000103';
   fresh_visitor_id constant uuid := '00000000-0000-0000-0000-000000000104';
+  stale_player_id constant uuid := '00000000-0000-0000-0000-000000000105';
+  active_player_id constant uuid := '00000000-0000-0000-0000-000000000106';
+  stale_avatar_player_id constant uuid := '00000000-0000-0000-0000-000000000107';
   trashed_game_id constant uuid := '00000000-0000-0000-0000-000000000200';
   kept_game_id constant uuid := '00000000-0000-0000-0000-000000000201';
   trashed_section_id constant uuid := '00000000-0000-0000-0000-000000000210';
   kept_section_id constant uuid := '00000000-0000-0000-0000-000000000211';
   session_id constant uuid := '00000000-0000-0000-0000-000000000300';
+  quiet_session_id constant uuid := '00000000-0000-0000-0000-000000000301';
   report jsonb;
 begin
   -- Fixtures ---------------------------------------------------------------
@@ -42,7 +46,20 @@ begin
     -- Anonymous and idle, but only since yesterday.
     (fresh_visitor_id, '00000000-0000-0000-0000-000000000000', 'authenticated',
      'authenticated', null, '', null, now() - interval '1 day',
-     now() - interval '1 day', now() - interval '1 day', '{}', '{}', true);
+     now() - interval '1 day', now() - interval '1 day', '{}', '{}', true),
+    -- Played in a room that has been quiet for longer than the window.
+    (stale_player_id, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', null, '', null, now() - interval '40 days',
+     now() - interval '40 days', now() - interval '40 days', '{}', '{}', true),
+    -- Same age, but sits in the room that is still live.
+    (active_player_id, '00000000-0000-0000-0000-000000000000', 'authenticated',
+     'authenticated', null, '', null, now() - interval '40 days',
+     now() - interval '40 days', now() - interval '40 days', '{}', '{}', true),
+    -- In the quiet room too, but uploaded an avatar.
+    (stale_avatar_player_id, '00000000-0000-0000-0000-000000000000',
+     'authenticated', 'authenticated', null, '', null,
+     now() - interval '40 days', now() - interval '40 days',
+     now() - interval '40 days', '{}', '{}', true);
 
   insert into public.games (id, owner_id, title, deleted_at)
   values
@@ -81,15 +98,36 @@ begin
      'ready', 1000, now()),
     -- Avatars live in the same table and are not the questions' to reap.
     (seen_player_id, 'player-avatars', 'avatars/player.webp', 'ready', 500,
-     now() - interval '40 days');
+     now() - interval '40 days'),
+    (stale_avatar_player_id, 'player-avatars', 'avatars/stale.webp', 'ready',
+     500, now() - interval '40 days');
+
+  -- Finished, and inserted before the live room: the room limit counts the
+  -- host's unfinished rooms that already exist.
+  insert into public.live_sessions (
+    id, game_id, title, invite_code, created_by, phase, created_at,
+    updated_at, finished_at
+  )
+  values (
+    quiet_session_id, kept_game_id, 'Long over', 'RET002', second_host_id,
+    'finished', now() - interval '40 days', now() - interval '40 days',
+    now() - interval '40 days'
+  );
 
   insert into public.live_sessions (id, game_id, title, invite_code, created_by)
   values (session_id, kept_game_id, 'Still live', 'RET001', second_host_id);
 
   insert into public.session_players (
-    session_id, auth_user_id, display_name, role
+    session_id, auth_user_id, display_name, role, joined_at, last_seen_at
   )
-  values (session_id, seen_player_id, 'Resumable', 'player');
+  values
+    (session_id, seen_player_id, 'Resumable', 'player', now(), now()),
+    (session_id, active_player_id, 'Still here', 'player',
+     now() - interval '40 days', now() - interval '40 days'),
+    (quiet_session_id, stale_player_id, 'Long gone', 'player',
+     now() - interval '40 days', now() - interval '40 days'),
+    (quiet_session_id, stale_avatar_player_id, 'Has avatar', 'player',
+     now() - interval '40 days', now() - interval '40 days');
 
   -- Trashed games ----------------------------------------------------------
   report := private.purge_trashed_games(true);
@@ -148,6 +186,49 @@ begin
     raise exception 'Armed expiry took an account inside its window';
   end if;
 
+  if not exists (select 1 from auth.users where id = stale_player_id) then
+    raise exception 'The visitor job took an account with a player row';
+  end if;
+
+  -- Anonymous players ------------------------------------------------------
+  report := private.expire_anonymous_players(true);
+
+  if (report ->> 'matched')::integer <> 1 or (report ->> 'armed')::boolean then
+    raise exception 'Report-only player expiry did not report one account: %',
+      report;
+  end if;
+
+  if not exists (select 1 from auth.users where id = stale_player_id) then
+    raise exception 'Report-only player expiry deleted an account';
+  end if;
+
+  report := private.expire_anonymous_players(false);
+
+  if exists (select 1 from auth.users where id = stale_player_id) then
+    raise exception 'Armed player expiry left the quiet room''s player behind';
+  end if;
+
+  if not exists (
+    select 1 from public.session_players player
+    where player.session_id = quiet_session_id
+      and player.display_name = 'Long gone'
+      and player.auth_user_id is null
+  ) then
+    raise exception 'Expiring a player took its score with it';
+  end if;
+
+  if not exists (select 1 from auth.users where id = active_player_id) then
+    raise exception 'Armed player expiry took a player in a live room';
+  end if;
+
+  if not exists (select 1 from auth.users where id = stale_avatar_player_id) then
+    raise exception 'Armed player expiry took an account that owns an avatar';
+  end if;
+
+  if not exists (select 1 from auth.users where id = fresh_visitor_id) then
+    raise exception 'Armed player expiry took an account inside its window';
+  end if;
+
   -- Detached media ---------------------------------------------------------
   report := private.mark_detached_media(true);
 
@@ -191,7 +272,7 @@ begin
   -- Every run leaves a report behind, armed or not.
   if (
     select count(distinct job_key) from private.retention_runs
-  ) <> 3 then
+  ) <> 4 then
     raise exception 'A retention job did not record its run';
   end if;
 end;
@@ -205,9 +286,10 @@ begin
     where jobname in (
       'purge-trashed-games',
       'expire-anonymous-users',
+      'expire-anonymous-players',
       'mark-detached-media'
     )
-  ) <> 3 then
+  ) <> 4 then
     raise exception 'A retention job is not scheduled';
   end if;
 
