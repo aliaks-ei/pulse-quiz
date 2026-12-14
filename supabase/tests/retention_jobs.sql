@@ -210,7 +210,9 @@ begin
 
   if not exists (
     select 1 from public.session_players
-    where auth_user_id = stale_player_id
+    where session_id = quiet_session_id
+      and display_name = 'Long gone'
+      and auth_user_id is null
   ) then
     raise exception 'Expiring a player took its score with it';
   end if;

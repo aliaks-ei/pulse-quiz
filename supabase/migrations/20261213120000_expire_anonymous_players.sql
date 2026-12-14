@@ -9,12 +9,24 @@
 --
 -- An account goes when every room it sat in has been untouched for the window:
 -- no phase change, finish or pause on the session, and no heartbeat from the
--- player's seat. The player rows stay behind, because session_players has no
--- foreign key to auth.users, so final scores and leaderboards are unchanged.
+-- player's seat.
 --
 -- An account that owns a quiz, a hosted session or any media asset is still
 -- left alone. A player avatar is a media asset whose row would cascade away
 -- with the account while its object stays in the player-avatars bucket.
+
+-- The player row outlives its account, so a host's past results and
+-- leaderboards keep every player. Until now the row, and its answers through
+-- answer_submissions, cascaded away with the account. A row without an account
+-- matches no auth.uid(), so nobody can act as that player again; the unique
+-- (session_id, auth_user_id) constraint treats each NULL as distinct.
+alter table public.session_players
+  alter column auth_user_id drop not null;
+
+alter table public.session_players
+  drop constraint session_players_auth_user_id_fkey,
+  add constraint session_players_auth_user_id_fkey
+    foreign key (auth_user_id) references auth.users (id) on delete set null;
 
 insert into private.retention_settings (job_key, retain_interval)
 values ('expire_anonymous_players', interval '15 days')
