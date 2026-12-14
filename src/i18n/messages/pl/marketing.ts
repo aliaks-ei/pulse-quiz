@@ -1,13 +1,9 @@
 export const plMarketingMessages = {
   homeView: {
-    title: "Quiz dla rodziny i przyjaciół",
-    body: "Pytania widać na telewizorze lub laptopie. Każdy odpowiada na swoim telefonie.",
-    playTitle: "Chcę grać",
-    playBody: "Ktoś dał Ci kod gry albo link.",
+    title: "Zagrajmy razem!",
+    body: "Pytania zobaczysz na telewizorze. Odpowiadaj na telefonie.",
     playCta: "Dołącz do gry",
-    hostTitle: "Chcę poprowadzić grę",
-    hostBody: "Napisz własne pytania i pokaż je na telewizorze.",
-    hostCta: "Utwórz quiz",
+    hostCta: "Poprowadź grę",
     hostCtaSignedIn: "Otwórz moje quizy",
     howTitle: "Jak wygląda gra",
     step1Title: "Rozpocznij grę",
@@ -54,6 +50,8 @@ export const plMarketingMessages = {
     fallbackError: "Link do logowania nie zadziałał. Wróć i poproś o nowy kod.",
   },
   joinLandingView: {
+    legacy: "Mam starszy kod z 6 znaków",
+    progress: "Wpisane znaki: {count} z 8",
     title: "Wpisz kod gry",
     body: "Kod jest na ekranie telewizora. Ma 8 liter i cyfr.",
     codeLabel: "Kod gry",
@@ -64,6 +62,8 @@ export const plMarketingMessages = {
     qrHint: "Albo zeskanuj kod QR z telewizora.",
   },
   joinView: {
+    change: "Zmień obrazek",
+    picture: "Twój obrazek (opcjonalnie)",
     title: "Jak masz na imię?",
     joiningQuiz: "Dołączasz do gry „{title}”.",
     nameLabel: "Twoje imię",
@@ -86,6 +86,9 @@ export const plMarketingMessages = {
     tryAnotherCode: "Wpisz kod jeszcze raz",
   },
   lobbyView: {
+    alternative: "lub",
+    scan: "Zeskanuj aparatem telefonu",
+    roster: "Imiona i status",
     startError: "Nie udało się rozpocząć gry. Spróbuj ponownie.",
     waitingRoom: "Czekamy na graczy",
     leave: "Wyjdź",

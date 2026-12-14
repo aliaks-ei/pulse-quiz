@@ -1,3 +1,4 @@
+import { parseCover } from "@/lib/quizCover"
 import { serverNow } from "@/stores/serverClock"
 import { normalizeAvatarImage } from "@/lib/avatarUpload"
 import { UserFacingError } from "@/lib/userFacingError"
@@ -287,6 +288,7 @@ function normalizeGameRecord(
 
   return {
     id: row.id,
+    coverKey: parseCover(row.cover_key),
     title: row.title,
     primaryLocale: (row.primary_locale ?? defaultAppLocale) as AppLocale,
     titleI18n: normalizeI18nMap(row.title_i18n),
@@ -323,6 +325,7 @@ async function normalizeGameRecords(
 function normalizeGameStatusRecord(row: GameStatusRow): GameStatusSummary {
   return {
     gameId: row.game_id,
+    coverKey: parseCover(row.cover_key),
     title: row.title,
     updatedAt: row.updated_at,
     questionCount: row.question_count ?? 0,
@@ -430,7 +433,7 @@ export const gameService = {
 
   async listOwnedGameStatuses(
     options: { limit?: number; offset?: number } = {},
-  ) {
+  ): Promise<GameStatusSummary[]> {
     const { data, error } = await supabase.rpc("list_owned_games_with_status", {
       p_limit: options.limit ?? 50,
       p_offset: options.offset ?? 0,
@@ -467,6 +470,7 @@ export const gameService = {
       | "title"
       | "primaryLocale"
       | "titleI18n"
+      | "coverKey"
       | "defaultQuestionPoints"
       | "defaultSectionIntermissionSeconds"
       | "defaultAnswerRevealSeconds"
@@ -510,6 +514,7 @@ export const gameService = {
       p_game_id: game.id || null,
       p_title: game.title,
       p_questions: {
+        coverKey: game.coverKey,
         primaryLocale: game.primaryLocale,
         titleI18n: denormalizeI18nMap(game.titleI18n),
         defaultQuestionPoints: game.defaultQuestionPoints,

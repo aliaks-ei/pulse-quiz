@@ -194,12 +194,23 @@ const answersFitOneRow = computed(() =>
   ),
 )
 
+// On a wide TV keep landscape media under the prompt, with answers
+// alongside in phone order. Dense copy needs the full width instead.
+const sideAnswers = computed(
+  () =>
+    questionLayout.value === "stack" &&
+    !showMediaFocus.value &&
+    promptLength.value <= 95 &&
+    longestAnswer.value <= 38,
+)
 const hostStageClass = computed(() => {
   if (showMediaFocus.value) return "grid-rows-[auto_minmax(0,1fr)]"
+  if (sideAnswers.value)
+    return "grid-rows-[auto_minmax(min(26svh,14rem),1fr)_auto] stage-wide:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] stage-wide:grid-rows-[auto_minmax(min(26svh,14rem),1fr)]"
   if (questionLayout.value === "stack")
-    return "grid-rows-[auto_minmax(0,1fr)_auto]"
+    return "grid-rows-[auto_minmax(min(26svh,14rem),1fr)_auto]"
   if (questionLayout.value === "split")
-    return "grid-rows-[auto_minmax(0,1fr)_auto] stage:host-split-columns stage:grid-rows-[auto_minmax(0,1fr)]"
+    return "grid-rows-[auto_minmax(min(26svh,14rem),1fr)_auto] stage:host-split-columns stage:grid-rows-[auto_minmax(min-content,1fr)]"
   return "grid-rows-[auto_minmax(0,1fr)]"
 })
 const hostPromptClass = computed(() => {
@@ -210,10 +221,12 @@ const hostPromptClass = computed(() => {
   return promptSize.value.text
 })
 const hostAnswersClass = computed(() => {
+  if (sideAnswers.value)
+    return "md:grid-cols-2 stage-wide:col-start-2 stage-wide:row-start-1 stage-wide:row-span-2 stage-wide:grid-cols-1 stage-wide:self-center stage-wide:gap-4"
   if (questionLayout.value === "stack")
     return answersFitOneRow.value ? "md:grid-cols-4" : "md:grid-cols-2"
   if (questionLayout.value === "split")
-    return "sm:grid-cols-2 stage:col-start-2 stage:row-start-2 stage:grid-cols-1"
+    return "sm:grid-cols-2 stage:col-start-2 stage:row-start-2 stage:grid-cols-1 stage:self-start"
   return "md:grid-cols-2"
 })
 // Long text gets a smaller type step so a whole question still fits a TV
@@ -247,6 +260,8 @@ const playerPromptSizeClass = computed(() => {
   return "text-[clamp(1.5rem,6.5vw,2.2rem)]"
 })
 const hostAnswerClass = computed(() => {
+  if (sideAnswers.value && longestAnswer.value <= 22)
+    return "stage-wide:!min-h-[clamp(3.75rem,12vh,6rem)] stage-wide:!text-[clamp(1.15rem,2.1vw,2rem)]"
   const long = longestAnswer.value > 40
   if (questionLayout.value === "text")
     return long
@@ -272,8 +287,7 @@ const revealLeaderboard = computed(() =>
   leaderboard.value.slice(0, revealVisual.value ? 3 : 8),
 )
 
-// The phone shows a question picture between the prompt and the answers. It
-// only takes the height the answers leave, so the answers never scroll away.
+// Keep a tappable preview even when long text needs scrolling.
 const playerPhoto = computed(() =>
   questionVisual.value?.kind === "image" ? questionVisual.value : null,
 )
@@ -354,7 +368,7 @@ function playerOptionState(optionId: string) {
 
         <div
           v-if="questionVisual"
-          class="size-container relative min-h-0 min-w-0 not-stage:h-[min(40svh,22rem)]"
+          class="size-container relative h-[min(40svh,22rem)] min-w-0 stage:h-auto"
           :class="
             questionLayout === 'split' && !showMediaFocus
               ? 'stage:col-start-1 stage:row-span-2 stage:row-start-1'
@@ -558,7 +572,8 @@ function playerOptionState(optionId: string) {
 
     <div
       v-if="isQuestionActive"
-      class="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4"
+      class="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+      :class="{ 'compact-photo': playerPhoto }"
     >
       <SessionTimer
         :start-iso="timerStartIso"
@@ -566,27 +581,6 @@ function playerOptionState(optionId: string) {
         :is-paused="isPaused"
         :server-synced="serverSyncedTimer !== false"
       />
-
-      <p
-        v-if="selectedOption"
-        class="notice notice-ok !py-2.5 text-[0.95rem] leading-snug"
-        role="status"
-        aria-live="polite"
-      >
-        <template v-if="isSubmitting">
-          {{ t("common.saving") }}
-        </template>
-        <template v-else>
-          <Check class="size-5 shrink-0" aria-hidden="true" />
-          <span>
-            <b>{{ t("questionPhase.lockedIn") }}</b>
-            {{ t("questionPhase.waitingBody") }}
-          </span>
-        </template>
-      </p>
-      <p v-else-if="answerError" class="notice notice-error" role="alert">
-        {{ answerError }}
-      </p>
 
       <h1
         class="font-extrabold leading-[1.15] text-foreground [overflow-wrap:anywhere] hyphens-auto"
@@ -597,7 +591,7 @@ function playerOptionState(optionId: string) {
 
       <div
         v-if="playerPhoto"
-        class="size-container relative min-h-0 flex-1"
+        class="size-container relative min-h-[clamp(4rem,13svh,7rem)] flex-1"
         :style="playerPhotoStyle"
       >
         <button
@@ -630,11 +624,37 @@ function playerOptionState(optionId: string) {
         <span>{{ t("questionPhase.mediaOnTv") }}</span>
       </p>
 
-      <p v-if="!selectedOption" class="text-[color:var(--text-muted)]">
-        {{ t("questionPhase.tapAnswer") }}
-      </p>
+      <div class="grid min-h-[3.75rem] shrink-0 items-center">
+        <p
+          v-if="selectedOption"
+          class="notice notice-ok !py-2 [overflow-wrap:anywhere] text-[0.95rem] leading-snug"
+          role="status"
+          aria-live="polite"
+        >
+          <template v-if="isSubmitting">
+            {{ t("common.saving") }}
+          </template>
+          <template v-else>
+            <Check class="size-5 shrink-0" aria-hidden="true" />
+            <span>
+              <b
+                >{{ t("questionPhase.lockedIn") }}
+                {{ LETTERS[selectedOption.index] }} ·
+                {{ selectedOption.localizedText }}</b
+              >
+              <br />{{ t("questionPhase.waitingBody") }}
+            </span>
+          </template>
+        </p>
+        <p v-else-if="answerError" class="notice notice-error" role="alert">
+          {{ answerError }}
+        </p>
 
-      <div class="grid shrink-0 gap-3">
+        <p v-else class="font-bold text-foreground">
+          {{ t("questionPhase.tapAnswer") }}
+        </p>
+      </div>
+      <div class="player-options grid shrink-0 gap-3">
         <AnswerOption
           v-for="option in localizedOptions"
           :key="option.id"
@@ -784,3 +804,19 @@ function playerOptionState(optionId: string) {
     </dialog>
   </section>
 </template>
+
+<style scoped>
+@media (max-height: 51rem) {
+  .compact-photo {
+    gap: 0.45rem;
+    padding-top: 0.5rem;
+  }
+  .compact-photo .player-options {
+    gap: 0.5rem;
+  }
+  .compact-photo .player-options :deep(button) {
+    min-height: clamp(3rem, 8.5svh, 3.8rem);
+    padding-block: 0.3rem;
+  }
+}
+</style>

@@ -134,6 +134,7 @@ export interface GameSection {
 }
 
 export interface Game {
+  coverKey?: import("@/lib/quizCover").CoverKey | null
   id: string
   title: string
   primaryLocale: AppLocale
@@ -160,6 +161,7 @@ export interface LiveGameSummary {
 }
 
 export interface GameStatusSummary {
+  coverKey?: import("@/lib/quizCover").CoverKey | null
   gameId: string
   title: string
   updatedAt: string

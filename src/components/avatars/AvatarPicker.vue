@@ -5,7 +5,8 @@ import {
 } from "@/components/avatars/avatarPresets"
 import { AVATAR_KEYS, type AvatarKey } from "@/types/domain"
 
-const model = defineModel<AvatarKey>({ required: true })
+defineProps<{ modelValue: AvatarKey | null }>()
+const emit = defineEmits<{ "update:modelValue": [AvatarKey] }>()
 </script>
 
 <template>
@@ -19,22 +20,28 @@ const model = defineModel<AvatarKey>({ required: true })
       :key="avatarKey"
       type="button"
       role="radio"
-      :aria-checked="model === avatarKey"
-      class="aspect-square overflow-hidden rounded-full border-4 bg-muted transition"
+      :aria-checked="modelValue === avatarKey"
+      class="relative aspect-square cursor-pointer rounded-full border-4 bg-muted transition"
       :class="
-        model === avatarKey
+        modelValue === avatarKey
           ? 'border-foreground outline-3 outline-offset-2 outline-foreground'
           : 'border-transparent hover:border-warm-border-strong'
       "
-      @click="model = avatarKey"
+      @click="emit('update:modelValue', avatarKey)"
     >
       <img
         :src="avatarPresetSources[avatarKey]"
         :alt="getAvatarPresetLabel(avatarKey)"
-        class="size-full object-cover object-top"
+        class="size-full rounded-full object-cover object-top"
         loading="lazy"
         decoding="async"
       />
+      <span
+        v-if="modelValue === avatarKey"
+        aria-hidden="true"
+        class="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full bg-primary font-bold text-white"
+        >✓</span
+      >
     </button>
   </div>
 </template>

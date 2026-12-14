@@ -6,8 +6,6 @@
    scrolls instead, so nothing overlaps. */
 @custom-variant stage (@media (min-width: 48rem) and (min-height: 36rem));
 @custom-variant stage-wide (@media (min-width: 64rem) and (min-height: 36rem));
-@custom-variant not-stage (@media (max-width: 47.99rem), (max-height: 35.99rem));
-@custom-variant not-stage-wide (@media (max-width: 63.99rem), (max-height: 35.99rem));
 
 @theme {
   --font-sans:

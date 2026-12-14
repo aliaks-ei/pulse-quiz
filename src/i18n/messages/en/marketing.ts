@@ -1,13 +1,9 @@
 export const enMarketingMessages = {
   homeView: {
-    title: "A quiz game for family and friends",
-    body: "The questions show on a TV or laptop. Everyone answers on their own phone.",
-    playTitle: "I want to play",
-    playBody: "Someone gave you a game code or a link.",
+    title: "Let’s play together!",
+    body: "See the questions on the TV. Answer on your phone.",
     playCta: "Join a game",
-    hostTitle: "I want to run a game",
-    hostBody: "Write your own questions and show them on a TV.",
-    hostCta: "Make a quiz",
+    hostCta: "Host a game",
     hostCtaSignedIn: "Open my quizzes",
     howTitle: "How a game works",
     step1Title: "Start the game",
@@ -55,6 +51,8 @@ export const enMarketingMessages = {
       "The sign-in link did not work. Go back and ask for a new code.",
   },
   joinLandingView: {
+    legacy: "My game uses an older 6-character code",
+    progress: "Characters entered: {count} of 8",
     title: "Type the game code",
     body: "The code is on the TV screen. It has 8 letters and numbers.",
     codeLabel: "Game code",
@@ -65,6 +63,8 @@ export const enMarketingMessages = {
     qrHint: "Or scan the QR code on the TV.",
   },
   joinView: {
+    change: "Change picture",
+    picture: "Your picture (optional)",
     title: "What is your name?",
     joiningQuiz: "You are joining {title}.",
     nameLabel: "Your name",
@@ -88,6 +88,9 @@ export const enMarketingMessages = {
     tryAnotherCode: "Type the code again",
   },
   lobbyView: {
+    alternative: "or",
+    scan: "Scan with your camera",
+    roster: "Names and status",
     startError: "Could not start the game. Try again.",
     waitingRoom: "Waiting for players",
     leave: "Leave",

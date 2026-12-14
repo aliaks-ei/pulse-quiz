@@ -47,6 +47,7 @@ export const ruCoreMessages = {
     closeMenu: "Закрыть",
   },
   common: {
+    done: "Готово",
     home: "Главная",
     confirm: "Подтвердить",
     cancel: "Отмена",

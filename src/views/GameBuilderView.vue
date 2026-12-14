@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import QuizCover from "@/components/QuizCover.vue"
+import { coverKeys, suggestCover } from "@/lib/quizCover"
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 import {
   ArrowDown,
@@ -67,6 +69,11 @@ const { t } = useI18n()
 const editingGameId = computed(
   () => (route.params.gameId as string | undefined) ?? "",
 )
+const coverPicker = ref<HTMLDialogElement>()
+function chooseCover(key: typeof store.coverKey) {
+  store.coverKey = key
+  coverPicker.value?.close()
+}
 const isEditing = computed(() => Boolean(editingGameId.value))
 // 1: name, 2: one question at a time, 3: check and save.
 const step = ref<1 | 2 | 3>(1)
@@ -507,6 +514,56 @@ function updateQuestionPoints(event: Event) {
           />
         </div>
 
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          class="flex items-center gap-4 rounded-xl border-2 border-field bg-white p-3 text-left"
+          @click="coverPicker?.showModal()"
+        >
+          <QuizCover
+            :cover="store.coverKey ?? suggestCover(store.title, store.id)"
+            class="size-16"
+          />
+          <span
+            ><b>{{ t("gameBuilderView.cover") }}</b
+            ><br /><span class="font-bold text-primary underline">{{
+              t("joinView.change")
+            }}</span></span
+          >
+        </button>
+        <dialog
+          ref="coverPicker"
+          class="m-auto w-[min(94vw,34rem)] max-h-[90svh] rounded-2xl bg-background p-4 text-foreground backdrop:bg-black/50"
+          aria-labelledby="cover-title"
+        >
+          <h2 id="cover-title" class="mb-3 text-xl font-bold">
+            {{ t("gameBuilderView.cover") }}
+          </h2>
+          <Button
+            block
+            variant="secondary"
+            :aria-pressed="!store.coverKey"
+            @click="chooseCover(null)"
+            >{{ t("gameBuilderView.autoCover") }}</Button
+          >
+          <div class="my-4 grid grid-cols-4 gap-3 sm:grid-cols-6">
+            <button
+              v-for="key in coverKeys"
+              :key="key"
+              type="button"
+              class="rounded-xl aria-pressed:outline-3 aria-pressed:outline-primary"
+              :aria-pressed="key === store.coverKey"
+              :aria-label="t('covers.' + key)"
+              :title="t('covers.' + key)"
+              @click="chooseCover(key)"
+            >
+              <QuizCover class="w-full" :cover="key" />
+            </button>
+          </div>
+          <Button block variant="ghost" @click="coverPicker?.close()">{{
+            t("common.cancel")
+          }}</Button>
+        </dialog>
         <div class="grid gap-3 sm:flex sm:flex-wrap sm:justify-end">
           <Button size="lg" @click="step = 2">
             {{ t("gameBuilderView.toQuestions") }}
