@@ -21,7 +21,7 @@ export const beManagementMessages = {
     room: "Гульня",
     code: "Код",
     noRoomLive: "Гульня не ідзе",
-    editQuiz: "Змяніць пытанні",
+    editQuiz: "Рэдагаваць квіз",
     deleteQuizTitle: "Выдаліць гэты квіз?",
     deleteQuizDescription:
       "Квіз, яго мінулыя гульні, ачкі і малюнкі будуць выдалены. Адмяніць гэта нельга.",

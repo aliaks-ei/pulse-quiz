@@ -61,14 +61,12 @@ export const plMarketingMessages = {
       "Nie ma gry z kodem {code}. Sprawdź kod na telewizorze i spróbuj ponownie. Gra mogła się też już skończyć.",
     continueToRoom: "Dalej",
     openingRoom: "Sprawdzamy kod...",
-    qrHint:
-      "Możesz też skierować aparat telefonu na kwadratowy kod na telewizorze. Otworzy on tę stronę.",
+    qrHint: "Albo zeskanuj kod QR z telewizora.",
   },
   joinView: {
     title: "Jak masz na imię?",
     joiningQuiz: "Dołączasz do gry „{title}”.",
     nameLabel: "Twoje imię",
-    nameHint: "Inni gracze zobaczą to imię na telewizorze.",
     avatarTitle: "Wybierz obrazek",
     ownPhoto: "Moje zdjęcie",
     welcomeBackName: "Witaj ponownie, {name}. Możesz grać dalej.",
@@ -100,7 +98,6 @@ export const plMarketingMessages = {
     noPlayers:
       "Nie ma jeszcze graczy. Ich imiona pojawią się tutaj, gdy dołączą.",
     away: "(poza grą)",
-    whenReady: "Gdy wszyscy są gotowi:",
     youAreIn: "Jesteś w grze, {name}!",
     youAreInNoName: "Jesteś w grze!",
     waitBody: "Poczekaj na start gry. Nie zamykaj tej strony.",

@@ -1,5 +1,9 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ title?: string }>(), { title: undefined })
+// `markOnly` keeps the name for screen readers and shows just the mark.
+withDefaults(defineProps<{ title?: string; markOnly?: boolean }>(), {
+  title: undefined,
+  markOnly: false,
+})
 </script>
 
 <template>
@@ -18,7 +22,13 @@ withDefaults(defineProps<{ title?: string }>(), { title: undefined })
         <path d="M3 12h4l2.5-6 5 12L17 12h4" />
       </svg>
     </span>
-    <span class="truncate text-[1.15rem] font-extrabold text-foreground">
+    <span
+      :class="
+        markOnly
+          ? 'sr-only'
+          : 'truncate text-[1.15rem] font-extrabold text-foreground'
+      "
+    >
       {{ title ?? $t("app.name") }}
     </span>
   </span>

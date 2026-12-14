@@ -21,7 +21,7 @@ export const plManagementMessages = {
     room: "Gra",
     code: "Kod",
     noRoomLive: "Gra nie trwa",
-    editQuiz: "Zmień pytania",
+    editQuiz: "Edytuj quiz",
     deleteQuizTitle: "Usunąć ten quiz?",
     deleteQuizDescription:
       "Quiz, jego poprzednie gry, wyniki i obrazki zostaną usunięte. Nie da się tego cofnąć.",

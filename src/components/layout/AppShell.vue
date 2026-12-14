@@ -143,8 +143,8 @@ function signOutFromMenu(close: () => void) {
       <header class="border-b-2 border-warm-border bg-white">
         <PageShell class="py-2.5">
           <div class="flex items-center justify-between gap-3">
-            <RouterLink to="/" class="min-w-0 rounded-[0.65rem]">
-              <AppLogo />
+            <RouterLink to="/" class="shrink-0 rounded-[0.65rem]">
+              <AppLogo mark-only />
             </RouterLink>
 
             <nav
@@ -214,7 +214,7 @@ function signOutFromMenu(close: () => void) {
             </nav>
 
             <div class="flex shrink-0 items-center gap-2 md:hidden">
-              <LanguageSwitcher :compact="showHostNav" />
+              <LanguageSwitcher compact />
               <MobileNavMenu
                 v-if="showHostNav"
                 :open-label="t('nav.openMenu')"

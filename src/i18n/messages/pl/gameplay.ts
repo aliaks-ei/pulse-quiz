@@ -54,8 +54,7 @@ export const plGameplayMessages = {
     watchTv: "Następne pytanie pojawi się na telewizorze.",
     waitingKicker: "Odpowiedź zapisana",
     waitingTitle: "Poczekaj na innych.",
-    waitingBody:
-      "Poczekaj na innych. Dobra odpowiedź pojawi się, gdy minie czas albo gdy wszyscy odpowiedzą.",
+    waitingBody: "Poczekaj na innych.",
     transitionKicker: "Czas minął",
     transitionTitle: "Zaraz będzie odpowiedź",
     transitionBody: "Patrz na telewizor.",
@@ -66,7 +65,6 @@ export const plGameplayMessages = {
   },
   hostControls: {
     kicker: "Sterowanie grą",
-    body: "Stąd prowadzisz grę.",
     moving: "Chwileczkę...",
     starting: "Uruchamiamy...",
     resume: "Wznów",
@@ -103,6 +101,7 @@ export const plGameplayMessages = {
     waitingForHost: "Poczekaj, aż zacznie się następna runda.",
   },
   resultsView: {
+    pointsShort: "pkt",
     youTied: "Dzielisz pierwsze miejsce!",
     playAgainError: "Nie udało się otworzyć nowej gry. Spróbuj ponownie.",
     finished: "Gra się skończyła",

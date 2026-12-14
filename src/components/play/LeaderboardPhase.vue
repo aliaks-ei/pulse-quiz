@@ -3,7 +3,7 @@ import { computed } from "vue"
 import { motion } from "motion-v"
 import { useI18n } from "vue-i18n"
 
-import AvatarPortrait from "@/components/avatars/AvatarPortrait.vue"
+import ScoreList from "@/components/play/ScoreList.vue"
 import SessionTimer from "@/components/play/SessionTimer.vue"
 import { useMotionPreferences } from "@/composables/useMotionPreferences"
 import { useSessionStore } from "@/stores/session"
@@ -38,31 +38,34 @@ const showPinnedPlayerStanding = computed(
 )
 const motionPreferences = useMotionPreferences()
 const { t } = useI18n()
-
-function isCurrentPlayer(entry: SessionLeaderboardEntry) {
-  return entry.playerId === props.currentPlayerId
-}
 </script>
 
 <template>
   <div
     class="flex h-full min-h-0 flex-col"
-    :class="presentation !== 'player' ? 'pb-28' : ''"
+    :class="presentation !== 'player' ? 'pb-32 sm:pb-28' : ''"
   >
     <motion.div
       class="shrink-0 text-center"
       v-bind="motionPreferences.enter(0, 8)"
     >
-      <p class="text-[1.15rem] font-bold text-[color:var(--text-muted)]">
+      <p
+        class="font-bold text-[color:var(--text-muted)]"
+        :class="
+          presentation !== 'player'
+            ? 'text-[clamp(1rem,1.4vw,1.3rem)]'
+            : 'text-[1rem]'
+        "
+      >
         {{ t("leaderboardPhase.kicker", { round: roundNumber })
         }}<template v-if="sectionTitle">: {{ sectionTitle }}</template>
       </p>
       <h1
-        class="mt-2 font-extrabold text-foreground"
+        class="mt-1 font-extrabold text-foreground"
         :class="
           presentation !== 'player'
-            ? 'text-[clamp(2rem,4vw,3.6rem)]'
-            : 'text-[2rem]'
+            ? 'text-[clamp(1.75rem,3.4vw,3.2rem)]'
+            : 'text-[1.75rem]'
         "
       >
         {{ t("leaderboardPhase.title") }}
@@ -71,7 +74,7 @@ function isCurrentPlayer(entry: SessionLeaderboardEntry) {
 
     <p
       v-if="showPinnedPlayerStanding && currentPlayerEntry"
-      class="panel mx-auto mt-4 w-full max-w-2xl text-[1.1rem]"
+      class="mx-auto mt-3 w-full max-w-2xl rounded-[0.85rem] border-2 border-primary bg-[#fcf2eb] px-4 py-2.5"
       role="status"
       aria-live="polite"
     >
@@ -90,59 +93,21 @@ function isCurrentPlayer(entry: SessionLeaderboardEntry) {
       }}
     </p>
 
-    <ol
-      class="mx-auto mt-5 min-h-0 w-full flex-1 space-y-2.5 overflow-y-auto pb-3"
-      :class="presentation !== 'player' ? 'max-w-[76rem]' : 'max-w-2xl'"
-      :aria-label="t('leaderboardPhase.title')"
+    <div
+      class="mx-auto mt-[clamp(0.75rem,2vh,1.25rem)] min-h-0 w-full flex-1 overflow-y-auto"
+      :class="presentation !== 'player' ? 'max-w-[60rem]' : 'max-w-2xl'"
     >
-      <motion.li
-        v-for="(entry, index) in entries"
-        :key="entry.playerId"
-        class="grid grid-cols-[2.5rem_auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[0.85rem] border-2 bg-white px-3 py-2 font-extrabold text-foreground"
-        :class="[
-          isCurrentPlayer(entry)
-            ? 'border-primary bg-[#fcf2eb]'
-            : 'border-warm-border',
-          presentation !== 'player'
-            ? 'min-h-[4.5rem] text-[clamp(1.2rem,2vw,1.9rem)]'
-            : 'min-h-16 text-[1.15rem]',
-        ]"
-        layout
-        v-bind="
-          motionPreferences.enter(
-            motionPreferences.useGentleMotion.value ? 0 : index * 0.035,
-            8,
-          )
-        "
-      >
-        <span class="text-center text-[color:var(--text-muted)]">
-          {{ entry.rank }}
-        </span>
-        <AvatarPortrait
-          v-if="entry.avatarKey"
-          :avatar-key="entry.avatarKey"
-          :avatar-asset-path="entry.avatarAssetPath"
-          :alt="entry.displayName"
-          size="sm"
-          :selected="isCurrentPlayer(entry)"
-        />
-        <span v-else />
-        <span class="flex min-w-0 items-center gap-2">
-          <span class="truncate">{{ entry.displayName }}</span>
-          <span
-            v-if="isCurrentPlayer(entry)"
-            class="shrink-0 rounded-[0.4rem] bg-secondary px-2 py-0.5 text-[0.85rem] text-primary"
-          >
-            {{ t("leaderboardPhase.you") }}
-          </span>
-        </span>
-        <span class="pr-1">{{ entry.score }}</span>
-      </motion.li>
-    </ol>
+      <ScoreList
+        :presentation="presentation === 'player' ? 'player' : 'host'"
+        :entries="entries"
+        :current-player-id="currentPlayerId ?? null"
+        :aria-label="t('leaderboardPhase.title')"
+      />
+    </div>
 
     <div
-      class="mx-auto w-full shrink-0 pt-3"
-      :class="presentation !== 'player' ? 'max-w-[76rem]' : 'max-w-2xl'"
+      v-if="presentation === 'player'"
+      class="mx-auto w-full max-w-2xl shrink-0 pt-5"
     >
       <p v-if="isManualHold" class="notice notice-info" role="status">
         {{ t("leaderboardPhase.waitingForHost") }}

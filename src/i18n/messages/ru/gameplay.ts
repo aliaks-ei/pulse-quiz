@@ -52,7 +52,7 @@ export const ruGameplayMessages = {
     watchTv: "Следующий вопрос появится на общем экране.",
     waitingKicker: "Ответ принят",
     waitingTitle: "Подождите остальных.",
-    waitingBody: "Скоро покажем правильный ответ.",
+    waitingBody: "Подождите остальных.",
     transitionKicker: "Приём ответов завершён",
     transitionTitle: "Приём ответов завершён",
     transitionBody: "Скоро покажем правильный ответ.",
@@ -63,7 +63,6 @@ export const ruGameplayMessages = {
   },
   hostControls: {
     kicker: "Управление игрой",
-    body: "Отсюда вы управляете игрой.",
     moving: "Минутку...",
     starting: "Запускаем...",
     resume: "Продолжить",
@@ -100,6 +99,7 @@ export const ruGameplayMessages = {
     waitingForHost: "Подождите, пока начнётся следующий раунд.",
   },
   resultsView: {
+    pointsShort: "очк.",
     youTied: "Вы разделили первое место",
     playAgainError: "Не удалось открыть новую игру. Попробуйте ещё раз.",
     finished: "Игра закончилась",

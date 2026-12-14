@@ -62,14 +62,12 @@ export const enMarketingMessages = {
       "We cannot find a game with code {code}. Check the code on the TV and try again. The game may also have ended.",
     continueToRoom: "Next",
     openingRoom: "Checking the code...",
-    qrHint:
-      "You can also point your phone camera at the square code on the TV. It opens this page for you.",
+    qrHint: "Or scan the QR code on the TV.",
   },
   joinView: {
     title: "What is your name?",
     joiningQuiz: "You are joining {title}.",
     nameLabel: "Your name",
-    nameHint: "Other players will see this name on the TV.",
     avatarTitle: "Choose a picture",
     ownPhoto: "Use my own photo",
     welcomeBackName:
@@ -101,7 +99,6 @@ export const enMarketingMessages = {
     playersHere: "{count} player is here | {count} players are here",
     noPlayers: "No players yet. Their names appear here when they join.",
     away: "(away)",
-    whenReady: "When everyone is here:",
     youAreIn: "You are in, {name}!",
     youAreInNoName: "You are in!",
     waitBody: "Wait for the game to start. Keep this page open.",

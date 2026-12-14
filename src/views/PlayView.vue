@@ -336,7 +336,7 @@ async function playAgain() {
             v-else-if="isRoundSummary"
             :class="
               isHost
-                ? 'mx-auto max-w-5xl p-4 md:p-8'
+                ? 'h-[100svh] max-h-[100svh] overflow-y-auto px-4 py-4 md:px-8 md:py-6'
                 : 'h-[100svh] max-h-[100svh] px-4 py-5 md:px-8 md:py-7'
             "
             :presentation="isHost ? 'host' : 'player'"

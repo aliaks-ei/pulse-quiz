@@ -61,13 +61,12 @@ export const ruMarketingMessages = {
       "Игра с кодом {code} не найдена. Проверьте код на общем экране и попробуйте снова.",
     continueToRoom: "Дальше",
     openingRoom: "Проверяем код...",
-    qrHint: "Можно также навести камеру телефона на QR-код на общем экране.",
+    qrHint: "Или отсканируйте QR-код на экране.",
   },
   joinView: {
     title: "Как вас зовут?",
     joiningQuiz: "Вы входите в игру «{title}».",
     nameLabel: "Ваше имя",
-    nameHint: "Другие игроки увидят это имя на общем экране.",
     avatarTitle: "Выберите картинку",
     ownPhoto: "Своё фото",
     welcomeBackName:
@@ -97,7 +96,6 @@ export const ruMarketingMessages = {
     playersHere: "{count} игрок | {count} игрока | {count} игроков",
     noPlayers: "Игроков пока нет. Их имена появятся здесь, когда они войдут.",
     away: "(не на связи)",
-    whenReady: "Когда все на месте:",
     youAreIn: "Вы в игре, {name}!",
     youAreInNoName: "Вы в игре!",
     waitBody: "Подождите начала игры. Не закрывайте эту страницу.",

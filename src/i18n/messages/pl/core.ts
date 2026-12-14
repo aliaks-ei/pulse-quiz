@@ -15,7 +15,7 @@ export const plCoreMessages = {
     library: "Moje quizy",
     history: "Poprzednie gry",
     newQuiz: "Nowy quiz",
-    editQuiz: "Zmień pytania",
+    editQuiz: "Edytuj quiz",
     quiz: "Quiz",
     walkthrough: "Wypróbuj quiz",
     join: "Dołącz do gry",

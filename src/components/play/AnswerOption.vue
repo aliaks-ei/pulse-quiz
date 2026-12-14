@@ -69,7 +69,7 @@ const isDisabled = computed(() => props.disabled || !props.interactive)
       :index="index"
       :tone="isColored ? 'onColor' : 'solid'"
     />
-    <span class="min-w-0 flex-1 break-words">
+    <span class="min-w-0 flex-1 [overflow-wrap:anywhere] hyphens-auto">
       <slot />
     </span>
     <slot name="badge" />

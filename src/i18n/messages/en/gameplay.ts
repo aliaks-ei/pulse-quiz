@@ -52,8 +52,7 @@ export const enGameplayMessages = {
     watchTv: "Look at the TV for the next question.",
     waitingKicker: "Answer saved",
     waitingTitle: "Wait for the others.",
-    waitingBody:
-      "Wait for the others. The right answer shows when time runs out or everyone has answered.",
+    waitingBody: "Wait for the others.",
     transitionKicker: "Time is up",
     transitionTitle: "The answer is coming",
     transitionBody: "Look at the TV.",
@@ -64,7 +63,6 @@ export const enGameplayMessages = {
   },
   hostControls: {
     kicker: "Game controls",
-    body: "You control the game from here.",
     moving: "One moment...",
     starting: "Starting...",
     resume: "Continue",
@@ -100,6 +98,7 @@ export const enGameplayMessages = {
     waitingForHost: "Wait for the next round to start.",
   },
   resultsView: {
+    pointsShort: "pts",
     youTied: "You shared first place!",
     playAgainError: "Could not open a new game. Try again.",
     finished: "The game is over",
