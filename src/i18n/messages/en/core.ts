@@ -46,6 +46,7 @@ export const enCoreMessages = {
     closeMenu: "Close",
   },
   common: {
+    done: "Done",
     home: "Home",
     confirm: "Confirm",
     cancel: "Cancel",

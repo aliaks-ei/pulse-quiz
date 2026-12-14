@@ -144,7 +144,13 @@ function signOutFromMenu(close: () => void) {
         <PageShell class="py-2.5">
           <div class="flex items-center justify-between gap-3">
             <RouterLink to="/" class="shrink-0 rounded-[0.65rem]">
-              <AppLogo mark-only />
+              <AppLogo
+                :class="
+                  showHostNav
+                    ? 'max-md:[&>span:last-child]:sr-only'
+                    : 'max-[365px]:[&>span:last-child]:sr-only'
+                "
+              />
             </RouterLink>
 
             <nav

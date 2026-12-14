@@ -19,7 +19,8 @@ import PageHeader from "@/components/layout/PageHeader.vue"
 import Button from "@/components/ui/Button.vue"
 import { getCanonicalSessionRoute } from "@/lib/sessionHelpers"
 import { gameService } from "@/services/gameService"
-import { useAuthStore } from "@/stores/auth"
+import QuizCover from "@/components/QuizCover.vue"
+import { suggestCover } from "@/lib/quizCover"
 import type { GameStatusSummary } from "@/types/domain"
 const games = ref<GameStatusSummary[]>([])
 const isLoading = ref(false)
@@ -31,7 +32,6 @@ const pendingEndSession = ref<GameStatusSummary | null>(null)
 const startingGameId = ref<string | null>(null)
 const { t } = useI18n()
 const router = useRouter()
-const authStore = useAuthStore()
 
 async function loadGames() {
   isLoading.value = true
@@ -109,14 +109,7 @@ onMounted(() => {
 <template>
   <PageShell class="max-w-host">
     <div>
-      <PageHeader
-        :title="t('libraryView.title')"
-        :subtitle="
-          authStore.userEmail
-            ? t('libraryView.signedInAs', { email: authStore.userEmail })
-            : null
-        "
-      >
+      <PageHeader :title="t('libraryView.title')">
         <template v-if="games.length" #actions>
           <Button to="/games/new" variant="secondary">
             <Plus class="size-5" aria-hidden="true" />
@@ -177,37 +170,45 @@ onMounted(() => {
           <div
             class="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_auto] @4xl:items-center"
           >
-            <p
-              v-if="game.activeSessionId"
-              class="notice notice-ok font-bold @4xl:col-span-2"
-            >
-              <span
-                class="mt-1.5 size-3 shrink-0 rounded-full bg-success"
-                aria-hidden="true"
+            <div class="flex min-w-0 items-center gap-4">
+              <QuizCover
+                :cover="game.coverKey ?? suggestCover(game.title, game.gameId)"
+                class="size-14 @lg:size-20"
               />
-              {{
-                t("libraryView.liveNow", {
-                  code: spacedCode(game.activeInviteCode),
-                })
-              }}
-            </p>
+              <div class="min-w-0">
+                <h2 class="text-[1.3rem] font-extrabold text-foreground">
+                  <RouterLink
+                    :to="`/games/${game.gameId}`"
+                    class="inline-flex items-center gap-2 [overflow-wrap:anywhere] hover:text-primary after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-3 focus-visible:after:outline-offset-3 focus-visible:after:outline-ring"
+                  >
+                    <span class="min-w-0">{{ game.title }}</span>
+                    <ChevronRight
+                      class="size-5 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                  </RouterLink>
+                </h2>
+                <div class="flex flex-wrap gap-x-3">
+                  <p
+                    v-if="game.activeSessionId"
+                    class="flex items-center gap-2 font-bold text-success-text"
+                  >
+                    <span
+                      class="mt-1.5 size-3 shrink-0 rounded-full bg-success"
+                      aria-hidden="true"
+                    />
+                    {{
+                      t("libraryView.liveNow", {
+                        code: spacedCode(game.activeInviteCode),
+                      })
+                    }}
+                  </p>
 
-            <div class="min-w-0">
-              <h2 class="text-[1.3rem] font-extrabold text-foreground">
-                <RouterLink
-                  :to="`/games/${game.gameId}`"
-                  class="inline-flex items-center gap-2 [overflow-wrap:anywhere] hover:text-primary after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-3 focus-visible:after:outline-offset-3 focus-visible:after:outline-ring"
-                >
-                  <span class="min-w-0">{{ game.title }}</span>
-                  <ChevronRight
-                    class="size-5 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                </RouterLink>
-              </h2>
-              <p class="text-[color:var(--text-muted)]">
-                {{ t("libraryView.questionsCount", game.questionCount) }}
-              </p>
+                  <p class="text-[color:var(--text-muted)]">
+                    {{ t("libraryView.questionsCount", game.questionCount) }}
+                  </p>
+                </div>
+              </div>
             </div>
 
             <div
@@ -224,9 +225,6 @@ onMounted(() => {
                 >
                   {{ t("common.openRoom") }}
                   <ArrowRight class="size-5" aria-hidden="true" />
-                </Button>
-                <Button variant="secondary" @click="pendingEndSession = game">
-                  {{ t("common.endRoom") }}
                 </Button>
               </template>
               <template v-else>
@@ -271,6 +269,14 @@ onMounted(() => {
                   >
                     {{ t("libraryView.editQuiz") }}
                   </RouterLink>
+                  <button
+                    v-if="game.activeSessionId"
+                    type="button"
+                    class="flex min-h-12 items-center rounded-[0.5rem] px-3 text-left font-bold hover:bg-muted"
+                    @click="pendingEndSession = game"
+                  >
+                    {{ t("common.endRoom") }}
+                  </button>
                   <button
                     type="button"
                     class="flex min-h-12 items-center rounded-[0.5rem] px-3 text-left font-bold text-destructive hover:bg-danger-surface"

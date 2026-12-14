@@ -34,7 +34,7 @@ const isColored = computed(
 
 const classes = computed(() =>
   cn(
-    "relative flex w-full min-h-16 items-center gap-3 rounded-[0.85rem] border-2 px-3.5 py-2.5 text-left text-[1.1rem] font-bold leading-snug transition-colors focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-default",
+    "relative flex w-full min-h-16 items-center shadow-[0_3px_0_rgba(41,32,30,0.12)] gap-3 rounded-[0.85rem] border-2 px-3.5 py-2.5 text-left text-[1.18rem] font-bold leading-snug transition-colors focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-default",
     props.presentation === "host" &&
       "min-h-[4.5rem] text-[clamp(1.15rem,1.9vw,1.9rem)]",
     isColored.value

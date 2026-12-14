@@ -756,6 +756,7 @@ function gameStatusRow(game: MockGame): GameStatusRow {
 
   return {
     game_id: game.id,
+    cover_key: game.cover_key,
     title: game.title,
     updated_at: game.updated_at,
     question_count: game.questions.length,
@@ -832,6 +833,7 @@ interface SavedQuestion {
 }
 
 interface SavedGame {
+  coverKey?: string | null
   primaryLocale?: string
   titleI18n?: MockGame["title_i18n"]
   defaultQuestionPoints?: number
@@ -861,6 +863,7 @@ function upsertGame(params: Params) {
     game = {
       id: uuid(),
       title,
+      cover_key: null,
       primary_locale: "en",
       title_i18n: {},
       owner_id: user.id,
@@ -925,6 +928,8 @@ function upsertGame(params: Params) {
   Object.assign(game, {
     title,
     primary_locale: payload.primaryLocale ?? game.primary_locale,
+    cover_key:
+      payload.coverKey === undefined ? game.cover_key : payload.coverKey,
     title_i18n: payload.titleI18n ?? game.title_i18n,
     default_question_points:
       payload.defaultQuestionPoints ?? game.default_question_points,

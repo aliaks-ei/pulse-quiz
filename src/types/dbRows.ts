@@ -39,6 +39,7 @@ export interface GameSectionRow {
 }
 
 export interface GameWithQuestionsRow {
+  cover_key?: string | null
   id: string
   title: string
   primary_locale?: string | null
@@ -55,6 +56,7 @@ export interface GameWithQuestionsRow {
 }
 
 export interface GameStatusRow {
+  cover_key?: string | null
   game_id: string
   title: string
   updated_at: string

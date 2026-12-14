@@ -30,6 +30,7 @@ set local role authenticated;
 
 select set_config('pq.game', public.upsert_game_with_questions(null, 'Flow quiz', '{
   "primaryLocale": "en",
+  "coverKey": "music",
   "sections": [{
     "id": "00000000-0000-0000-0000-00000000b001",
     "title": "Round 1",
@@ -51,6 +52,19 @@ select set_config('pq.game', public.upsert_game_with_questions(null, 'Flow quiz'
     ]
   }]
 }'::jsonb)::text, true);
+
+do $$
+begin
+  if not exists (
+    select 1 from public.list_owned_games_with_status() library
+    join public.games_with_questions editor on editor.id = library.game_id
+    where library.game_id = current_setting('pq.game')::uuid
+      and library.cover_key = 'music' and editor.cover_key = library.cover_key
+  ) then
+    raise exception 'Cover missing from library or editor';
+  end if;
+end;
+$$;
 
 select
   set_config('pq.session', room ->> 'sessionId', true),

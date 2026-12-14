@@ -5,6 +5,7 @@
 import type { GameWithQuestionsRow, I18nMapRow } from "@/types/dbRows"
 import type { AvatarKey, SessionPhase } from "@/types/domain"
 
+import { coverKeys } from "@/lib/quizCover"
 import { createSeed } from "@/mocks/seed"
 
 export interface MockUser {
@@ -122,13 +123,24 @@ function readJson<T>(key: string): T | null {
   }
 }
 
+// A missing field predates covers. Explicit null means automatic selection.
+function assignMissingCovers(database: MockDb) {
+  let changed = false
+  for (const game of database.games) {
+    if (game.cover_key !== undefined) continue
+    game.cover_key = coverKeys[Math.floor(Math.random() * coverKeys.length)]
+    changed = true
+  }
+  return changed
+}
+
 function loadDb(): MockDb {
   const stored = readJson<MockDb>(DB_KEY)
-  if (stored?.version === DB_VERSION) return stored
-
-  const seeded = createSeed()
-  localStorage.setItem(DB_KEY, JSON.stringify(seeded))
-  return seeded
+  const database = stored?.version === DB_VERSION ? stored : createSeed()
+  if (assignMissingCovers(database) || database !== stored) {
+    localStorage.setItem(DB_KEY, JSON.stringify(database))
+  }
+  return database
 }
 
 export let db: MockDb = loadDb()
@@ -148,6 +160,7 @@ export function reloadDb() {
 
 export function resetDb() {
   db = createSeed()
+  assignMissingCovers(db)
   saveDb()
 }
 

@@ -46,6 +46,7 @@ export const plCoreMessages = {
     closeMenu: "Zamknij",
   },
   common: {
+    done: "Gotowe",
     home: "Strona główna",
     confirm: "Potwierdź",
     cancel: "Anuluj",

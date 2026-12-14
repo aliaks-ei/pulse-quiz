@@ -47,6 +47,7 @@ export const beCoreMessages = {
     closeMenu: "Закрыць",
   },
   common: {
+    done: "Гатова",
     home: "Галоўная",
     confirm: "Пацвердзіць",
     cancel: "Скасаваць",

@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Camera, ImagePlus, X } from "lucide-vue-next"
-import { computed, onMounted, ref } from "vue"
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  Pencil,
+  ChevronRight,
+} from "lucide-vue-next"
+import { computed, onMounted, onUnmounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 
@@ -34,7 +40,29 @@ const avatarInput = ref<HTMLInputElement | null>(null)
 const isUploadingAvatar = ref(false)
 const avatarUploadError = ref<string | null>(null)
 const uploadedAvatars = ref<UploadedAvatarAsset[]>([])
-const showUpload = ref(false)
+const picker = ref<HTMLDialogElement>()
+const draftKey = ref(playerStore.avatarKey)
+const draftAsset = ref<{ id: string; objectPath: string } | null>(null)
+const photo = ref<File>()
+const preview = ref("")
+function clearPhoto() {
+  if (preview.value) URL.revokeObjectURL(preview.value)
+  preview.value = ""
+  photo.value = undefined
+}
+onUnmounted(clearPhoto)
+function openPicker() {
+  draftKey.value = playerStore.avatarKey
+  draftAsset.value =
+    playerStore.avatarAssetId && playerStore.avatarAssetPath
+      ? {
+          id: playerStore.avatarAssetId,
+          objectPath: playerStore.avatarAssetPath,
+        }
+      : null
+  avatarUploadError.value = null
+  picker.value?.showModal()
+}
 const { t } = useI18n()
 
 const inviteCode = computed(() => route.params.inviteCode as string)
@@ -106,7 +134,8 @@ function openAvatarPicker() {
 }
 
 function usePresetAvatar() {
-  playerStore.clearAvatarUpload()
+  clearPhoto()
+  draftAsset.value = null
   avatarUploadError.value = null
 }
 
@@ -119,29 +148,47 @@ async function loadPlayerAvatars() {
 }
 
 function selectUploadedAvatar(asset: UploadedAvatarAsset) {
-  playerStore.setAvatarUpload(asset, null)
+  clearPhoto()
+  draftAsset.value = asset
   avatarUploadError.value = null
 }
 
-async function handleAvatarInput(event: Event) {
+function handleAvatarInput(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ""
   if (!file || isUploadingAvatar.value) return
 
+  usePresetAvatar()
+  photo.value = file
+  preview.value = URL.createObjectURL(file)
+}
+async function confirmAvatar() {
+  const file = photo.value
+  if (!file) {
+    if (draftAsset.value) {
+      if (draftAsset.value.id !== playerStore.avatarAssetId)
+        playerStore.setAvatarUpload(draftAsset.value, null)
+    } else {
+      playerStore.avatarKey = draftKey.value
+      playerStore.clearAvatarUpload()
+    }
+    picker.value?.close()
+    return
+  }
   isUploadingAvatar.value = true
   avatarUploadError.value = null
-  const previewUrl = URL.createObjectURL(file)
 
   try {
     const asset = await gameService.uploadPlayerAvatar(file)
-    playerStore.setAvatarUpload(asset, previewUrl)
+    playerStore.setAvatarUpload(asset, preview.value)
+    preview.value = ""
+    picker.value?.close()
     uploadedAvatars.value = [
       asset,
       ...uploadedAvatars.value.filter((existing) => existing.id !== asset.id),
     ].slice(0, 10)
   } catch (uploadError) {
-    URL.revokeObjectURL(previewUrl)
     avatarUploadError.value = getUserFacingError(
       uploadError,
       "avatars.uploadFailed",
@@ -185,13 +232,13 @@ async function handleAvatarInput(event: Event) {
         </div>
       </section>
 
-      <form v-else class="grid gap-6" @submit.prevent="joinSession">
+      <form v-else class="grid gap-4" @submit.prevent="joinSession">
         <div>
-          <RouterLink to="/join" class="link-button">
-            <ArrowLeft class="size-5" aria-hidden="true" />
-            {{ t("common.back") }}
-          </RouterLink>
-          <div class="mt-3">
+          <div class="flex items-center justify-between">
+            <RouterLink to="/join" class="link-button">
+              <ArrowLeft class="size-5" aria-hidden="true" />
+              {{ t("common.back") }}
+            </RouterLink>
             <StepProgress :current="2" :total="2" />
           </div>
           <h1 class="app-title mt-3 font-extrabold text-foreground">
@@ -238,83 +285,72 @@ async function handleAvatarInput(event: Event) {
           />
         </div>
 
-        <fieldset class="grid gap-3">
-          <legend class="field-label mb-3">
-            {{ t("joinView.avatarTitle") }}
-          </legend>
-          <AvatarPicker
-            v-model="playerStore.avatarKey"
-            @update:model-value="usePresetAvatar"
-          />
-
-          <div
-            v-if="playerStore.avatarAssetId"
-            class="flex items-center gap-3 rounded-[0.85rem] border-2 border-warm-border bg-white p-3"
+        <div>
+          <p class="field-label mb-2">{{ t("joinView.picture") }}</p>
+          <button
+            type="button"
+            class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[0.85rem] border-2 border-primary bg-white p-3 font-bold text-primary hover:bg-secondary"
+            aria-haspopup="dialog"
+            @click="openPicker"
           >
             <img
               v-if="playerStore.avatarPreviewUrl"
               :src="playerStore.avatarPreviewUrl"
               :alt="t('avatars.uploadedPreview')"
-              class="size-14 rounded-full object-cover"
+              class="size-12 rounded-full object-cover"
             />
             <AvatarPortrait
               v-else
               :avatar-key="playerStore.avatarKey"
               :avatar-asset-path="playerStore.avatarAssetPath"
               size="sm"
-              class="shrink-0"
+              class="!size-12 shrink-0 !rounded-full"
             />
-            <p class="min-w-0 flex-1 font-bold">{{ t("avatars.uploaded") }}</p>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              @click="usePresetAvatar"
-            >
-              <X class="size-5" aria-hidden="true" />
-              {{ t("avatars.usePreset") }}
-            </Button>
-          </div>
-
-          <button
-            v-else-if="!showUpload"
-            type="button"
-            class="link-button justify-self-start"
-            @click="showUpload = true"
-          >
-            <Camera class="size-5" aria-hidden="true" />
-            {{ t("joinView.ownPhoto") }}
+            <span class="flex items-center gap-2"
+              ><Pencil class="size-5 shrink-0" aria-hidden="true" />{{
+                t("joinView.change")
+              }}</span
+            ><ChevronRight aria-hidden="true" class="size-5 shrink-0" />
           </button>
-
-          <div
-            v-if="showUpload && !playerStore.avatarAssetId"
-            class="grid gap-3 rounded-[0.85rem] border-2 border-warm-border bg-white p-4"
-          >
-            <p class="text-[color:var(--text-muted)]">
-              {{ t("avatars.uploadHint") }}
-            </p>
+        </div>
+        <dialog
+          ref="picker"
+          class="m-auto max-h-[92svh] w-[min(92vw,21rem)] rounded-[1.25rem] bg-background p-4 text-foreground backdrop:bg-black/50"
+          aria-labelledby="picture-heading"
+          @close="clearPhoto"
+          @cancel="isUploadingAvatar && $event.preventDefault()"
+        >
+          <fieldset :disabled="isUploadingAvatar" class="grid min-w-0 gap-3">
+            <legend id="picture-heading" class="field-label mb-4 text-xl">
+              {{ t("joinView.avatarTitle") }}
+            </legend>
+            <AvatarPicker
+              :model-value="draftAsset || photo ? null : draftKey"
+              @update:model-value="
+                (key) => {
+                  draftKey = key
+                  usePresetAvatar()
+                }
+              "
+            />
             <input
               ref="avatarInput"
-              class="sr-only"
+              hidden
               type="file"
               accept="image/png,image/jpeg,image/webp"
               @change="handleAvatarInput"
             />
-            <Button
-              type="button"
-              variant="secondary"
-              :loading="isUploadingAvatar"
-              @click="openAvatarPicker"
+            <Button variant="secondary" block @click="openAvatarPicker"
+              ><Camera class="size-5" aria-hidden="true" />{{
+                t("joinView.ownPhoto")
+              }}</Button
             >
-              <ImagePlus
-                v-if="!isUploadingAvatar"
-                class="size-5"
-                aria-hidden="true"
-              />
-              {{
-                isUploadingAvatar ? t("avatars.uploading") : t("avatars.upload")
-              }}
-            </Button>
+            <img
+              v-if="preview"
+              :src="preview"
+              :alt="t('avatars.uploadedPreview')"
+              class="mx-auto size-16 rounded-full object-cover"
+            />
             <div v-if="uploadedAvatars.length">
               <p class="font-bold">{{ t("avatars.savedUploads") }}</p>
               <div class="mt-2 flex flex-wrap gap-2">
@@ -322,29 +358,42 @@ async function handleAvatarInput(event: Event) {
                   v-for="asset in uploadedAvatars"
                   :key="asset.id"
                   type="button"
-                  class="rounded-[1rem]"
+                  class="rounded-full aria-pressed:outline-3 aria-pressed:outline-primary"
+                  :aria-pressed="draftAsset?.id === asset.id"
                   :aria-label="t('avatars.selectSaved')"
                   @click="selectUploadedAvatar(asset)"
                 >
                   <AvatarPortrait
-                    :avatar-key="playerStore.avatarKey"
+                    :avatar-key="draftKey"
                     :avatar-asset-path="asset.objectPath"
                     size="sm"
+                    class="!rounded-full"
                   />
                 </button>
               </div>
             </div>
-          </div>
-          <p v-if="avatarUploadError" role="alert" class="notice notice-error">
-            {{ avatarUploadError }}
-          </p>
-        </fieldset>
+            <p
+              v-if="avatarUploadError"
+              role="alert"
+              class="notice notice-error"
+            >
+              {{ avatarUploadError }}
+            </p>
+            <Button block :loading="isUploadingAvatar" @click="confirmAvatar">{{
+              t("common.done")
+            }}</Button>
+            <Button variant="ghost" block @click="picker?.close()">{{
+              t("common.cancel")
+            }}</Button>
+          </fieldset>
+        </dialog>
 
         <p v-if="error" role="alert" class="notice notice-error">
           {{ error }}
         </p>
 
         <Button
+          class="disabled:bg-warm-border disabled:text-foreground disabled:opacity-100"
           :loading="isJoining"
           :disabled="!canAttemptJoin || isLoadingInvite"
           size="lg"

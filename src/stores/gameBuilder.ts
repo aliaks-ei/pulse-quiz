@@ -67,6 +67,7 @@ function createEmptySection(position: number): GameSection {
 export const useGameBuilderStore = defineStore("gameBuilder", () => {
   const id = ref("")
   const title = ref("")
+  const coverKey = ref<import("@/lib/quizCover").CoverKey | null>(null)
   // A new quiz is written in the language the app is shown in. An existing
   // quiz keeps the language it was written in.
   const primaryLocale = ref<AppLocale>(currentAppLocale.value)
@@ -118,6 +119,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     if (!game) {
       id.value = ""
       title.value = ""
+      coverKey.value = null
       primaryLocale.value = currentAppLocale.value
       titleI18n.value = {}
       defaultQuestionPoints.value = DEFAULT_QUESTION_POINTS
@@ -145,6 +147,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
 
     id.value = game.id
     title.value = game.title
+    coverKey.value = game.coverKey ?? null
     primaryLocale.value = game.primaryLocale
     titleI18n.value = game.titleI18n
     defaultQuestionPoints.value = game.defaultQuestionPoints
@@ -356,6 +359,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
       const gameId = await gameService.saveGame({
         id: id.value,
         title: title.value,
+        coverKey: coverKey.value,
         primaryLocale: id.value ? primaryLocale.value : currentAppLocale.value,
         titleI18n: titleI18n.value,
         defaultQuestionPoints: defaultQuestionPoints.value,
@@ -543,6 +547,7 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
   return {
     id,
     title,
+    coverKey,
     primaryLocale,
     titleI18n,
     defaultQuestionPoints,

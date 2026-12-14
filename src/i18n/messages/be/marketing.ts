@@ -1,13 +1,9 @@
 export const beMarketingMessages = {
   homeView: {
-    title: "Квіз для сям'і і сяброў",
-    body: "Пытанні відаць на тэлевізары або ноўтбуку. Кожны адказвае са свайго тэлефона.",
-    playTitle: "Я хачу гуляць",
-    playBody: "Вам далі код гульні або спасылку.",
+    title: "Згуляем разам!",
+    body: "Пытанні на экране тэлевізара. Адказвайце з тэлефона.",
     playCta: "Увайсці ў гульню",
-    hostTitle: "Я хачу правесці гульню",
-    hostBody: "Напішыце свае пытанні і пакажыце іх на тэлевізары.",
-    hostCta: "Стварыць квіз",
+    hostCta: "Правесці гульню",
     hostCtaSignedIn: "Адкрыць мае квізы",
     howTitle: "Як праходзіць гульня",
     step1Title: "Пачніце гульню",
@@ -55,6 +51,8 @@ export const beMarketingMessages = {
       "Спасылка для ўваходу не спрацавала. Вярніцеся і папытайце новы код.",
   },
   joinLandingView: {
+    legacy: "У мяне стары код з 6 знакаў",
+    progress: "Уведзена знакаў: {count} з 8",
     title: "Увядзіце код гульні",
     body: "Код паказаны на тэлевізары. У ім 8 літар і лічбаў.",
     codeLabel: "Код гульні",
@@ -65,6 +63,8 @@ export const beMarketingMessages = {
     qrHint: "Або адскануйце QR-код на тэлевізары.",
   },
   joinView: {
+    change: "Змяніць выяву",
+    picture: "Ваша выява (неабавязкова)",
     title: "Як вас завуць?",
     joiningQuiz: "Вы ўваходзіце ў гульню «{title}».",
     nameLabel: "Ваша імя",
@@ -88,6 +88,9 @@ export const beMarketingMessages = {
     tryAnotherCode: "Увесці код яшчэ раз",
   },
   lobbyView: {
+    alternative: "або",
+    scan: "Навядзіце камеру тэлефона",
+    roster: "Імёны і статус",
     startError: "Не ўдалося пачаць гульню. Паспрабуйце яшчэ раз.",
     waitingRoom: "Чакаем гульцоў",
     leave: "Выйсці",

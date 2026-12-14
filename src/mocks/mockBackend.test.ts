@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/services/supabase", () => import("@/mocks/supabaseClient"))
 
 import { setIdentity } from "@/mocks/auth"
-import { resetDb } from "@/mocks/db"
+import { coverKeys } from "@/lib/quizCover"
+import { reloadDb, resetDb } from "@/mocks/db"
 import { stageStudio } from "@/mocks/engine"
 import { MOCK_IDS, MOCK_INVITE_CODES } from "@/mocks/seed"
 import { gameService } from "@/services/gameService"
@@ -31,6 +32,33 @@ afterEach(() => {
 })
 
 describe("mock backend: host screens", () => {
+  it("assigns existing quizzes a cover once and keeps it across reloads", async () => {
+    const before = await gameService.listOwnedGameStatuses()
+    expect(before.length).toBeGreaterThan(0)
+    for (const game of before) expect(coverKeys).toContain(game.coverKey)
+    reloadDb()
+    expect(await gameService.listOwnedGameStatuses()).toEqual(before)
+  })
+
+  it("saves a cover with a new quiz and restores automatic selection", async () => {
+    const source = await gameService.getGame(MOCK_IDS.capitalsGame)
+    const id = await gameService.saveGame({
+      ...source,
+      id: "",
+      coverKey: "music",
+    })
+    const created = await gameService.getGame(id)
+    expect(created.coverKey).toBe("music")
+    expect(
+      (await gameService.listOwnedGameStatuses()).find(
+        (game) => game.gameId === id,
+      )?.coverKey,
+    ).toBe("music")
+    await gameService.saveGame({ ...created, coverKey: null })
+    reloadDb()
+    expect((await gameService.getGame(id)).coverKey).toBeNull()
+  })
+
   it("lists quizzes in every library state and hides the trashed one", async () => {
     const games: GameStatusSummary[] = await gameService.listOwnedGameStatuses()
     const byId = new Map(games.map((game) => [game.gameId, game]))

@@ -1,13 +1,9 @@
 export const ruMarketingMessages = {
   homeView: {
-    title: "Квиз для семьи и друзей",
-    body: "Покажите вопросы на телевизоре или ноутбуке. Каждый отвечает со своего телефона.",
-    playTitle: "Я хочу играть",
-    playBody: "Вам дали код игры или ссылку.",
+    title: "Сыграем вместе!",
+    body: "Вопросы на экране телевизора. Отвечайте с телефона.",
     playCta: "Войти в игру",
-    hostTitle: "Я хочу провести игру",
-    hostBody: "Напишите свои вопросы и покажите их на общем экране.",
-    hostCta: "Создать квиз",
+    hostCta: "Провести игру",
     hostCtaSignedIn: "Открыть мои квизы",
     howTitle: "Как проходит игра",
     step1Title: "Начните игру",
@@ -54,6 +50,8 @@ export const ruMarketingMessages = {
       "Ссылка для входа не сработала. Вернитесь и запросите новый код.",
   },
   joinLandingView: {
+    legacy: "У меня старый код из 6 символов",
+    progress: "Введено символов: {count} из 8",
     title: "Введите код игры",
     body: "Введите 8 символов с экрана. В коде используются латинские буквы и цифры.",
     codeLabel: "Код игры",
@@ -64,6 +62,8 @@ export const ruMarketingMessages = {
     qrHint: "Или отсканируйте QR-код на экране.",
   },
   joinView: {
+    change: "Сменить картинку",
+    picture: "Ваша картинка (по желанию)",
     title: "Как вас зовут?",
     joiningQuiz: "Вы входите в игру «{title}».",
     nameLabel: "Ваше имя",
@@ -85,6 +85,9 @@ export const ruMarketingMessages = {
     tryAnotherCode: "Ввести код ещё раз",
   },
   lobbyView: {
+    alternative: "или",
+    scan: "Наведите камеру телефона",
+    roster: "Имена и статус",
     startError: "Не удалось начать игру. Попробуйте ещё раз.",
     waitingRoom: "Ждём игроков",
     leave: "Выйти",
