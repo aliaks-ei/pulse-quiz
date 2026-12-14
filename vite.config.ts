@@ -6,7 +6,11 @@ import { visualizer } from "rollup-plugin-visualizer"
 
 const shouldAnalyze = process.env.ANALYZE === "true"
 
-export default defineConfig({
+// `vite --mode mock` swaps the Supabase client for the in-browser mock
+// backend in src/mocks, so the UI runs without any network services.
+const srcDir = fileURLToPath(new URL("./src", import.meta.url))
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     vue(),
     ...(shouldAnalyze
@@ -25,9 +29,17 @@ export default defineConfig({
     port: 5175,
   },
   resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
+    alias: [
+      ...(mode === "mock"
+        ? [
+            {
+              find: /^@\/services\/supabase$/,
+              replacement: `${srcDir}/mocks/supabaseClient.ts`,
+            },
+          ]
+        : []),
+      { find: "@", replacement: srcDir },
+    ],
   },
   build: {
     target: "es2020",
@@ -89,4 +101,4 @@ export default defineConfig({
       ],
     },
   },
-})
+}))

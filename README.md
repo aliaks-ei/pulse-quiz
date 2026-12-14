@@ -72,6 +72,18 @@ Vue browser → Supabase Auth / RPC / Realtime / Storage
    npm run dev
    ```
 
+## Mock mode
+
+`npm run dev:mock` runs the whole app on mock data, with no Supabase project, no `.env` and no network. Vite's `mock` mode replaces `@/services/supabase` with the client in [`src/mocks`](src/mocks): it answers every RPC, table read, Edge Function, storage URL, auth call and realtime channel the app uses, and follows the phase rules in `supabase/migrations`. Production builds never include it.
+
+- **Data.** A host with quizzes in each library state (live, room open, ready, empty draft, trashed), past sessions, players with long names and an uploaded photo, and quizzes in English with Russian, Polish and Belarusian translations.
+- **Pictures.** "Picture Perfect" and "Aspect Ratio Studio" hold one question per common shape: 16:9, 4:3, 3:2, 21:9, 3:1, 1:1, 4:5, 3:4, 2:3, 9:16, a phone screenshot, a tiny 320×240 picture and a huge 6000×4000 one. Each reveal picture has a different shape from its question picture. Every picture is a test card: the coloured corners, the dashed safe area and the centre ring show whether a layout crops, letterboxes or stretches it.
+- **Panel.** The **MOCK** button in the bottom-left corner switches who is signed in for that tab, opens each screen as the right user, and stages the studio game into any phase for the host or a player. "Long timers" holds a phase for 10 minutes; "Slow network" keeps loading states on screen.
+- **Several tabs.** Data is shared by all tabs and kept across reloads, and the identity is per tab. Open the studio as the host in one window and as a player in another to play one game across both.
+- **Uploads.** Uploaded pictures stay in the browser. Files up to 1.5 MB survive a reload; larger ones last until the page reloads.
+
+"Reset mock data" in the panel goes back to the seed. `src/mocks/mockBackend.test.ts` runs the real `gameService` against the mock, so an RPC change the mock does not follow fails `npm run test`.
+
 ## Avatar assets
 
 Avatar presets are intentionally stored in the `avatar-presets` Supabase Storage bucket, not in this repository. Upload the approved WebP assets under:
