@@ -424,3 +424,14 @@
     animation: none;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .question-reminder {
+    animation: question-nudge 0.55s ease-in-out 2;
+  }
+}
+@keyframes question-nudge {
+  50% {
+    transform: translateY(-3px);
+  }
+}

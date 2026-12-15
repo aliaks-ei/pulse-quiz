@@ -152,6 +152,13 @@ export const enManagementMessages = {
     questionOf: "Question {current} of {total}",
     questionLabel: "Question text",
     questionPlaceholder: "Type your question here",
+    answerProgress: "Answer progress",
+    markedCount: "Correct answers marked · {count}/{total}",
+    missingCount:
+      "{count} needs a correct answer | {count} need a correct answer",
+    noCorrect: "No correct answer",
+    marked: "Correct answer marked",
+    pickAnswer: "Select the correct answer",
     answersLegend: "Type four answers. Pick one as correct.",
     answerLabel: "Answer {letter}",
     answerPlaceholder: "Type answer {letter}",
