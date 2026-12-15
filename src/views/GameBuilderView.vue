@@ -18,6 +18,7 @@ import {
 import { useI18n } from "vue-i18n"
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router"
 
+import QuestionTracker from "@/components/gameBuilder/QuestionTracker.vue"
 import QuestionMediaField from "@/components/gameBuilder/QuestionMediaField.vue"
 import PageShell from "@/components/layout/PageShell.vue"
 import AnswerMark from "@/components/play/AnswerMark.vue"
@@ -102,6 +103,30 @@ const activeQuestionIndex = computed(() =>
 const activeQuestion = computed(
   () => store.questions[activeQuestionIndex.value] ?? null,
 )
+const missingCorrect = computed(
+  () =>
+    new Set(
+      store.readinessIssues.flatMap((issue) =>
+        issue.target === "correct-answer" && issue.questionId
+          ? [issue.questionId]
+          : [],
+      ),
+    ),
+)
+const skippedQuestionId = ref<string>()
+watch(
+  [activeQuestionId, step],
+  ([current, phase], [previous, previousPhase]) => {
+    skippedQuestionId.value =
+      phase === 2 &&
+      previousPhase === 2 &&
+      current !== previous &&
+      missingCorrect.value.has(previous)
+        ? previous
+        : undefined
+  },
+)
+
 const visibleQuestionCount = 5
 const firstVisibleQuestion = computed(() =>
   Math.max(
@@ -784,6 +809,15 @@ function updateQuestionPoints(event: Event) {
           </div>
         </header>
 
+        <QuestionTracker
+          v-if="activeQuestion && store.questions.length > 1"
+          :questions="store.questions"
+          :active-id="activeQuestion.id"
+          :missing="missingCorrect"
+          :skipped-id="skippedQuestionId"
+          @select="selectQuestion"
+        />
+
         <div class="question-panes grid min-w-0 gap-4 xl:gap-6">
           <nav
             v-if="activeQuestion"
@@ -802,6 +836,7 @@ function updateQuestionPoints(event: Event) {
                   :value="question.id"
                 >
                   {{ index + 1 }}.
+                  {{ missingCorrect.has(question.id) ? "⚠" : "" }}
                   {{ question.prompt || t("gameBuilderView.untitledQuestion") }}
                 </option>
               </SelectField>
@@ -839,11 +874,24 @@ function updateQuestionPoints(event: Event) {
                   >
                     {{ firstVisibleQuestion + index + 1 }}
                   </span>
-                  <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
-                    {{
-                      question.prompt || t("gameBuilderView.untitledQuestion")
-                    }}
-                  </span>
+                  <span class="min-w-0"
+                    ><span class="line-clamp-2 [overflow-wrap:anywhere]">
+                      {{
+                        question.prompt || t("gameBuilderView.untitledQuestion")
+                      }}
+                    </span>
+                    <span
+                      v-if="missingCorrect.has(question.id)"
+                      :class="{
+                        'question-reminder': question.id === skippedQuestionId,
+                      }"
+                      class="mt-1 flex items-center gap-1 text-sm text-warning-text"
+                      ><CircleAlert
+                        class="size-4 shrink-0"
+                        aria-hidden="true"
+                      />{{ t("gameBuilderView.noCorrect") }}</span
+                    ></span
+                  >
                 </button>
                 <button
                   v-if="store.questions.length > 1"
@@ -954,7 +1002,22 @@ function updateQuestionPoints(event: Event) {
               </legend>
               <div class="answer-guide mb-2 grid items-end gap-2 text-sm">
                 <p id="answers-hint" class="field-hint">
-                  {{ t("gameBuilderView.answersLegend") }}
+                  <span
+                    v-if="
+                      missingCorrect.has(activeQuestion.id) &&
+                      activeQuestion.options.every((option) =>
+                        option.text.trim(),
+                      )
+                    "
+                    class="inline-flex items-center gap-1 rounded-md bg-warning-surface px-2 py-1 font-bold text-warning-text"
+                    ><CircleAlert
+                      class="size-4 shrink-0"
+                      aria-hidden="true"
+                    />{{ t("gameBuilderView.pickAnswer") }}</span
+                  >
+                  <template v-else>{{
+                    t("gameBuilderView.answersLegend")
+                  }}</template>
                 </p>
                 <span
                   aria-hidden="true"

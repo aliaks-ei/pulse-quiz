@@ -154,6 +154,13 @@ export const plManagementMessages = {
     questionOf: "Pytanie {current} z {total}",
     questionLabel: "Treść pytania",
     questionPlaceholder: "Wpisz treść pytania",
+    answerProgress: "Postęp oznaczania odpowiedzi",
+    markedCount: "Zaznaczone poprawne odpowiedzi · {count}/{total}",
+    missingCount:
+      "Brak poprawnej odpowiedzi w {count} pytaniu | Brak poprawnej odpowiedzi w {count} pytaniach | Brak poprawnej odpowiedzi w {count} pytaniach",
+    noCorrect: "Brak poprawnej odpowiedzi",
+    marked: "Zaznaczono poprawną odpowiedź",
+    pickAnswer: "Zaznacz poprawną odpowiedź",
     answersLegend: "Wpisz cztery odpowiedzi. Zaznacz jedną poprawną.",
     answerLabel: "Odpowiedź {letter}",
     answerPlaceholder: "Wpisz odpowiedź {letter}",
