@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
-import { Check, ChevronDown, Ellipsis, Play } from "lucide-vue-next"
+import {
+  Check,
+  ChevronDown,
+  CircleAlert,
+  Ellipsis,
+  Pencil,
+  Play,
+} from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
 import { useRoute, useRouter } from "vue-router"
 
@@ -12,7 +19,8 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog.vue"
 import AnswerMark from "@/components/play/AnswerMark.vue"
 import Button from "@/components/ui/Button.vue"
 import { useCopyToClipboard } from "@/composables/useCopyToClipboard"
-import { localizedText } from "@/i18n"
+import { localizedText, translate } from "@/i18n"
+import { getReadinessIssues } from "@/lib/quizReadiness"
 import { buildInviteUrl } from "@/lib/utils"
 import { getCanonicalSessionRoute } from "@/lib/sessionHelpers"
 import { getUserFacingError } from "@/lib/userFacingError"
@@ -63,6 +71,16 @@ const activeSessionRoute = computed(() => {
     gameStatus.value.activePhase,
   )
 })
+// Unfinished quizzes are saved as the host writes; a game needs them complete.
+const readinessIssues = computed(() =>
+  game.value
+    ? getReadinessIssues(game.value).map(({ key, params }) =>
+        translate(key, params),
+      )
+    : [],
+)
+const isReady = computed(() => !readinessIssues.value.length)
+
 const localizedGameTitle = computed(() => {
   if (!game.value) return ""
   return localizedText(
@@ -73,6 +91,7 @@ const localizedGameTitle = computed(() => {
 })
 
 function localizedQuestionPrompt(question: Game["questions"][number]) {
+  if (!question.prompt.trim()) return t("gameBuilderView.untitledQuestion")
   if (!game.value) return question.prompt
   return localizedText(
     question.prompt,
@@ -229,18 +248,34 @@ async function deleteTemplate() {
             }}</span>
           </div>
           <p
-            v-else-if="game.questions.length"
+            v-else-if="isReady"
             class="max-w-[55ch] text-[color:var(--text-muted)]"
           >
             {{ t("gameManageView.liveRoomBody") }}
           </p>
-          <p v-else class="text-[color:var(--text-muted)]">
-            {{ t("gameManageView.noQuestions") }}
-          </p>
+          <div v-else class="notice notice-warn grid gap-2">
+            <p class="flex items-center gap-2 font-bold">
+              <CircleAlert class="size-5 shrink-0" aria-hidden="true" />
+              {{ t("gameManageView.notReadyTitle") }}
+            </p>
+            <ul class="list-disc pl-5">
+              <li v-for="issue in readinessIssues" :key="issue">
+                {{ issue }}
+              </li>
+            </ul>
+          </div>
 
           <div class="grid gap-3 sm:flex sm:items-start">
             <Button
-              v-if="game.questions.length || currentSession"
+              v-if="!isReady && !currentSession"
+              :to="`/games/${game.id}/edit`"
+              class="max-sm:w-full"
+            >
+              <Pencil class="size-5 shrink-0" aria-hidden="true" />
+              {{ t("gameManageView.finishQuiz") }}
+            </Button>
+            <Button
+              v-if="isReady || currentSession"
               :loading="isLaunching"
               class="max-sm:w-full"
               @click="launchSession"
@@ -270,7 +305,7 @@ async function deleteTemplate() {
                 class="absolute left-0 z-10 mt-2 grid w-64 max-w-[calc(100vw-5rem)] gap-1 rounded-xl border-2 border-warm-border bg-white p-2 shadow-lg"
               >
                 <RouterLink
-                  v-if="game.questions.length"
+                  v-if="isReady"
                   :to="`/games/${game.id}/walkthrough`"
                   class="flex min-h-12 items-center rounded-lg px-3 font-bold hover:bg-secondary"
                 >

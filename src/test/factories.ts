@@ -93,6 +93,7 @@ export function makeGame(overrides: Partial<Game> = {}): Game {
     primaryLocale: overrides.primaryLocale ?? "en",
     titleI18n: overrides.titleI18n ?? {},
     ownerId: overrides.ownerId ?? "owner-1",
+    revision: overrides.revision ?? 1,
     defaultQuestionPoints: overrides.defaultQuestionPoints ?? 1,
     defaultSectionIntermissionSeconds:
       overrides.defaultSectionIntermissionSeconds ?? 10,

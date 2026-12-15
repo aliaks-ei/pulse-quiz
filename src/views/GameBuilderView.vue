@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import QuizCover from "@/components/QuizCover.vue"
 import { coverKeys, suggestCover } from "@/lib/quizCover"
-import { computed, nextTick, onMounted, ref, watch } from "vue"
+import { useDebounceFn, useEventListener } from "@vueuse/core"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import {
   ArrowDown,
   ArrowLeft,
@@ -9,11 +10,13 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  CircleAlert,
+  LoaderCircle,
   Plus,
   X,
 } from "lucide-vue-next"
 import { useI18n } from "vue-i18n"
-import { useRoute, useRouter } from "vue-router"
+import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router"
 
 import QuestionMediaField from "@/components/gameBuilder/QuestionMediaField.vue"
 import PageShell from "@/components/layout/PageShell.vue"
@@ -74,7 +77,14 @@ function chooseCover(key: typeof store.coverKey) {
   store.coverKey = key
   coverPicker.value?.close()
 }
-const isEditing = computed(() => Boolean(editingGameId.value))
+// True when the builder opened a saved quiz; a new quiz keeps its wording
+// after its first autosave moves the address to /games/:id/edit.
+const isEditing = ref(false)
+// Set just before that move, so the builder keeps what is on screen.
+let adoptedGameId: string | null = null
+// A failed autosave tries again on its own, waiting longer each time.
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+let retryAttempt = 0
 // 1: name, 2: one question at a time, 3: check and save.
 const step = ref<1 | 2 | 3>(1)
 // Choices offered for "time to answer"; 300 is the longest the server allows,
@@ -208,7 +218,13 @@ onMounted(refreshStorageUsage)
 
 watch(
   editingGameId,
-  async () => {
+  async (gameId) => {
+    if (gameId && gameId === adoptedGameId) {
+      adoptedGameId = null
+      return
+    }
+    adoptedGameId = null
+    clearRetry()
     loadError.value = null
     saveError.value = null
     localPreviews.value = {}
@@ -216,6 +232,7 @@ watch(
     pendingRemoval.value = null
     removedQuestion.value = null
 
+    isEditing.value = Boolean(gameId)
     if (isEditing.value) {
       isLoadingGame.value = true
 
@@ -395,19 +412,152 @@ function undoQuestionRemoval() {
   void selectQuestion(removal.id, "question-heading")
 }
 
-async function onSave() {
-  if (store.isSaving || mediaPending.value.size) return
+// Autosave -------------------------------------------------------------------
+
+// A save starts after a short pause in typing, and at least this often while
+// the host keeps typing.
+const AUTOSAVE_DELAY_MS = 1500
+const AUTOSAVE_MAX_WAIT_MS = 10_000
+const RETRY_DELAYS_MS = [3_000, 10_000, 30_000]
+
+function clearRetry() {
+  if (retryTimer) clearTimeout(retryTimer)
+  retryTimer = null
+}
+
+function scheduleRetry() {
+  clearRetry()
+  if (store.saveStatus !== "error") return
+  const delay =
+    RETRY_DELAYS_MS[Math.min(retryAttempt, RETRY_DELAYS_MS.length - 1)]
+  retryAttempt += 1
+  retryTimer = setTimeout(() => void saveNow(), delay)
+}
+
+async function saveNow() {
+  clearRetry()
+  if (isLoadingGame.value || loadError.value) return
+  if (store.saveStatus === "conflict") return
+  try {
+    await store.save()
+    retryAttempt = 0
+  } catch {
+    scheduleRetry()
+  }
+  if (store.isCreated && !editingGameId.value) {
+    // A reload now opens the saved quiz instead of an empty one.
+    adoptedGameId = store.id
+    await router.replace(`/games/${store.id}/edit`)
+  }
+}
+
+const autosave = useDebounceFn(() => void saveNow(), AUTOSAVE_DELAY_MS, {
+  maxWait: AUTOSAVE_MAX_WAIT_MS,
+})
+
+watch(
+  () => store.snapshot,
+  () => {
+    if (isLoadingGame.value || !store.isDirty) return
+    // A change may be the one that lets a live game's quiz save again.
+    store.clearStop()
+    void autosave()
+  },
+)
+
+// Hidden tabs can be closed or frozen without notice, so save at once.
+useEventListener(document, "visibilitychange", () => {
+  if (document.visibilityState === "hidden" && store.isDirty) void saveNow()
+})
+useEventListener(window, "pagehide", () => {
+  if (store.isDirty) void saveNow()
+})
+useEventListener(window, "online", () => {
+  if (store.saveStatus === "error") void saveNow()
+})
+
+// Work that a reload or a closed tab would lose.
+const hasUnsavedWork = computed(
+  () => store.isDirty || store.isSaving || mediaPending.value.size > 0,
+)
+
+// Listening to beforeunload keeps the page out of the back/forward cache, so
+// the listener is there only while there is work to lose.
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  if (store.isDirty) void saveNow()
+  event.preventDefault()
+  // Older browsers show the prompt only when returnValue is set.
+  event.returnValue = ""
+}
+watch(
+  hasUnsavedWork,
+  (unsaved) => {
+    if (unsaved) window.addEventListener("beforeunload", warnBeforeUnload)
+    else window.removeEventListener("beforeunload", warnBeforeUnload)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  window.removeEventListener("beforeunload", warnBeforeUnload)
+  clearRetry()
+})
+
+const leaveRequest = ref<((leave: boolean) => void) | null>(null)
+
+onBeforeRouteLeave(async (to) => {
+  if (to.path === `/games/${store.id}/edit`) return true
+  if (store.isDirty && !store.isStopped) await saveNow()
+  if (!hasUnsavedWork.value) return true
+  return new Promise<boolean>((resolve) => {
+    leaveRequest.value = resolve
+  })
+})
+
+function answerLeave(leave: boolean) {
+  leaveRequest.value?.(leave)
+  leaveRequest.value = null
+}
+
+const saveStatusText = computed(() => {
+  if (store.saveStatus === "conflict") return t("gameBuilderView.conflictError")
+  if (store.saveStatus === "live") return t("gameBuilderView.liveGameSaveError")
+  if (store.blockerIssues.length && (store.isDirty || !store.isCreated)) {
+    return store.isCreated || store.title.trim()
+      ? t("gameBuilderView.autosaveBlocked", {
+          reason: store.blockerIssues[0].message,
+        })
+      : t("gameBuilderView.autosaveNeedsName")
+  }
+  if (store.saveStatus === "error") {
+    return store.saveErrorMessage ?? t("gameBuilderView.autosaveError")
+  }
+  if (store.isSaving || store.isDirty) return t("common.saving")
+  return store.isCreated ? t("gameBuilderView.autosaveSaved") : ""
+})
+const saveStatusTone = computed(() => {
+  if (store.saveStatus === "conflict" || store.saveStatus === "live")
+    return "error"
+  if (store.saveStatus === "error") return "error"
+  if (store.blockerIssues.length && (store.isDirty || !store.isCreated))
+    return "warn"
+  if (store.isSaving || store.isDirty) return "busy"
+  return "ok"
+})
+
+function reloadPage() {
+  window.location.reload()
+}
+
+async function finish() {
   saveError.value = null
-  if (store.validationErrors.length) {
-    step.value = 3
+  if (store.blockerIssues.length || mediaPending.value.size) return
+  await saveNow()
+  if (store.isDirty || !store.isCreated) {
+    saveError.value =
+      store.saveErrorMessage ?? t("gameBuilderView.autosaveError")
     return
   }
-  try {
-    const gameId = await store.save()
-    await router.push(`/games/${gameId}`)
-  } catch (error) {
-    saveError.value = getUserFacingError(error, "gameBuilderView.saveError")
-  }
+  await router.push(`/games/${store.id}`)
 }
 
 const commonDuration = computed(() => {
@@ -487,6 +637,47 @@ function updateQuestionPoints(event: Event) {
         :total="3"
         :label="t(`gameBuilderView.step${step}Name`)"
       />
+      <p
+        class="mt-2 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-[0.95rem] font-bold"
+        :class="{
+          'text-success-text': saveStatusTone === 'ok',
+          'text-muted-foreground': saveStatusTone === 'busy',
+          'text-warning-text': saveStatusTone === 'warn',
+          'text-destructive': saveStatusTone === 'error',
+        }"
+        role="status"
+      >
+        <template v-if="saveStatusText">
+          <LoaderCircle
+            v-if="saveStatusTone === 'busy'"
+            class="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <Check
+            v-else-if="saveStatusTone === 'ok'"
+            class="size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <CircleAlert v-else class="size-4 shrink-0" aria-hidden="true" />
+          <span>{{ saveStatusText }}</span>
+          <button
+            v-if="store.saveStatus === 'error'"
+            type="button"
+            class="link-button"
+            @click="saveNow"
+          >
+            {{ t("gameBuilderView.autosaveRetry") }}
+          </button>
+          <button
+            v-if="store.saveStatus === 'conflict'"
+            type="button"
+            class="link-button"
+            @click="reloadPage"
+          >
+            {{ t("gameBuilderView.reload") }}
+          </button>
+        </template>
+      </p>
 
       <!-- Step 1: name -->
       <section
@@ -1015,13 +1206,13 @@ function updateQuestionPoints(event: Event) {
         </h1>
 
         <div
-          v-if="store.validationErrors.length"
+          v-if="store.blockerIssues.length"
           class="notice notice-error grid gap-2"
           role="alert"
         >
-          <p class="font-bold">{{ t("gameBuilderView.fixFirst") }}</p>
+          <p class="font-bold">{{ t("gameBuilderView.blockersTitle") }}</p>
           <ul class="list-disc pl-5">
-            <li v-for="issue in store.validationIssues" :key="issue.message">
+            <li v-for="issue in store.blockerIssues" :key="issue.message">
               <button
                 v-if="issue.questionId && issue.target"
                 type="button"
@@ -1033,15 +1224,34 @@ function updateQuestionPoints(event: Event) {
               <span v-else>{{ issue.message }}</span>
             </li>
           </ul>
+        </div>
+        <div
+          v-if="store.readinessIssues.length"
+          class="notice notice-warn grid gap-2"
+        >
+          <p class="font-bold">{{ t("gameBuilderView.readyFirst") }}</p>
+          <ul class="list-disc pl-5">
+            <li v-for="issue in store.readinessIssues" :key="issue.message">
+              <button
+                v-if="issue.questionId && issue.target"
+                type="button"
+                class="link-button text-left !text-warning-text"
+                @click="editQuestionIssue(issue.questionId, issue.target)"
+              >
+                {{ issue.message }}
+              </button>
+              <span v-else>{{ issue.message }}</span>
+            </li>
+          </ul>
           <button
             type="button"
-            class="link-button justify-self-start !text-[#7a1f1f]"
+            class="link-button justify-self-start !text-warning-text"
             @click="step = 2"
           >
             {{ t("gameBuilderView.backToQuestions") }}
           </button>
         </div>
-        <p v-else class="notice notice-ok">
+        <p v-else-if="!store.blockerIssues.length" class="notice notice-ok">
           <Check class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <span>
             {{
@@ -1198,18 +1408,12 @@ function updateQuestionPoints(event: Event) {
           <Button
             size="lg"
             :loading="store.isSaving"
-            :disabled="
-              store.validationErrors.length > 0 || mediaPending.size > 0
-            "
-            @click="onSave"
+            :disabled="store.blockerIssues.length > 0 || mediaPending.size > 0"
+            @click="finish"
           >
             <Check v-if="!store.isSaving" class="size-5" aria-hidden="true" />
             {{
-              store.isSaving
-                ? t("common.saving")
-                : isEditing
-                  ? t("common.saveChanges")
-                  : t("common.saveQuiz")
+              store.isSaving ? t("common.saving") : t("gameBuilderView.done")
             }}
           </Button>
         </div>
@@ -1228,6 +1432,21 @@ function updateQuestionPoints(event: Event) {
       confirm-tone="danger"
       @cancel="pendingRemoval = null"
       @confirm="removeActiveQuestion"
+    />
+
+    <ConfirmDialog
+      :is-open="Boolean(leaveRequest)"
+      :title="t('gameBuilderView.leaveTitle')"
+      :description="
+        mediaPending.size
+          ? t('gameBuilderView.leaveUploadingBody')
+          : t('gameBuilderView.leaveBody')
+      "
+      :confirm-label="t('gameBuilderView.leaveConfirm')"
+      :cancel-label="t('gameBuilderView.leaveCancel')"
+      confirm-tone="danger"
+      @cancel="answerLeave(false)"
+      @confirm="answerLeave(true)"
     />
   </PageShell>
 </template>

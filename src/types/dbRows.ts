@@ -15,7 +15,8 @@ export interface GameQuestionRow {
   prompt_i18n?: I18nMapRow
   duration_seconds: number
   points: number | null
-  correct_option_id: string
+  // Null while the host has not picked the right answer.
+  correct_option_id: string | null
   media: QuestionMedia | null
   reveal_media: QuestionMedia | null
   reveal_text: string | null
@@ -53,6 +54,7 @@ export interface GameWithQuestionsRow {
   updated_at: string
   questions: GameQuestionRow[]
   sections?: GameSectionRow[]
+  revision?: number | null
 }
 
 export interface GameStatusRow {
@@ -67,6 +69,7 @@ export interface GameStatusRow {
   active_player_count: number | null
   active_host_connected: boolean | null
   active_session_updated_at: string | null
+  is_ready?: boolean | null
 }
 
 export interface PastSessionRow {

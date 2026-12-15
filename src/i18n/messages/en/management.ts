@@ -43,6 +43,7 @@ export const enManagementMessages = {
     questionsCount: "{count} question. | {count} questions.",
     updatedAt: "Changed {value}.",
     liveNow: "Live · {code}",
+    notReady: "Not finished",
     quizDetails: "Quiz details",
     room: "Game",
     code: "Code",
@@ -66,6 +67,10 @@ export const enManagementMessages = {
     questions: "Questions",
     questionsHint: "Select a question to see its answers.",
     noQuestions: "Add a question before starting a game.",
+    notReadyError:
+      "This quiz is not finished. Finish every question, then start a game.",
+    notReadyTitle: "This quiz is not finished yet.",
+    finishQuiz: "Finish the quiz",
     updated: "Changed",
     defaultQuestionPoints: "Points for a right answer",
     room: "Game",
@@ -115,10 +120,26 @@ export const enManagementMessages = {
       "Storage quota reached: {used} MB of {limit} MB used. Remove some media first.",
     saveError: "Could not save the quiz. Try again.",
     liveGameSaveError:
-      "This quiz is in a live game. End the game, then save your changes.",
+      "This quiz is in a live game. End the game to save your changes.",
+    conflictError:
+      "This quiz was changed in another window. Reload to see the latest version.",
+    autosaveSaved: "All changes saved",
+    autosaveNeedsName: "Write a name to save the quiz.",
+    autosaveBlocked: "Changes are not saved. {reason}",
+    autosaveError: "Could not save. We will try again.",
+    autosaveRetry: "Try now",
+    reload: "Reload",
+    done: "Done",
+    leaveTitle: "Leave without saving?",
+    leaveBody:
+      "Your latest changes are not saved yet. If you leave now, they are lost.",
+    leaveUploadingBody:
+      "A file is still uploading. If you leave now, it is not added to the quiz.",
+    leaveConfirm: "Leave",
+    leaveCancel: "Stay",
     step1Name: "Name",
     step2Name: "Questions",
-    step3Name: "Check and save",
+    step3Name: "Check",
     editTitle: "Change your quiz",
     newTitle: "Name your quiz",
     quizTitle: "Name of the quiz",
@@ -169,8 +190,9 @@ export const enManagementMessages = {
     questionRound: "Round",
     moveUp: "Move up",
     moveDown: "Move down",
-    checkTitle: "Check and save",
-    fixFirst: "Fix these first:",
+    checkTitle: "Check your quiz",
+    readyFirst: "Before you start a game, finish these:",
+    blockersTitle: "Fix these to save your changes:",
     backToQuestions: "Back to the questions",
     readyBody:
       "{title} has {count} question. It has a right answer. | {title} has {count} questions. Every question has a right answer.",
@@ -205,7 +227,7 @@ export const enManagementMessages = {
       "Seconds the scores stay on the TV between rounds",
     defaultSectionIntermissionBody: "You can change this for each round above.",
     afterSave:
-      "After saving you can start a game, or try the quiz yourself first.",
+      "Your quiz saves by itself while you write. When it is finished, you can start a game or try it yourself first.",
     loadError: "We could not open this quiz. Try again.",
     uploadError: "We could not upload the picture. Try a different one.",
     heicConvertError:

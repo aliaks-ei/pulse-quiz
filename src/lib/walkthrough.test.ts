@@ -26,6 +26,7 @@ function createGame(): Game {
     primaryLocale: "en",
     titleI18n: {},
     ownerId: "owner-1",
+    revision: 1,
     defaultQuestionPoints: DEFAULT_QUESTION_POINTS,
     defaultSectionIntermissionSeconds: DEFAULT_SECTION_INTERMISSION_SECONDS,
     defaultAnswerRevealSeconds: DEFAULT_ANSWER_REVEAL_SECONDS,

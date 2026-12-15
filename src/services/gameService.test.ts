@@ -20,7 +20,7 @@ import {
   setTableResult,
 } from "@/test/mock-supabase"
 import { clearMediaUrlCache } from "@/lib/mediaUrl"
-import { makeSnapshot } from "@/test/factories"
+import { makeGame, makeSnapshot } from "@/test/factories"
 import { withTestPinia } from "@/test/pinia"
 import type { GameWithQuestionsRow } from "@/types/dbRows"
 import type { QuizQuestion } from "@/types/domain"
@@ -176,8 +176,7 @@ describe("question media urls", () => {
   })
 
   it("saves the media path without the url", async () => {
-    setRpc("upsert_game_with_questions", "game-1")
-    setRpc("set_game_answer_reveal_settings", null)
+    setRpc("save_game", { id: "game-1", revision: 1 })
     const question = {
       ...normalizedQuestion(),
       media: {
@@ -215,13 +214,11 @@ describe("question media urls", () => {
       ],
     })
 
-    const call = mockCalls.rpc.find(
-      ({ name }) => name === "upsert_game_with_questions",
-    )
+    const call = mockCalls.rpc.find(({ name }) => name === "save_game")
     const params = call?.params as {
-      p_questions: { sections: Array<{ questions: QuizQuestion[] }> }
+      p_game: { sections: Array<{ questions: QuizQuestion[] }> }
     }
-    const saved = params.p_questions.sections[0].questions[0]
+    const saved = params.p_game.sections[0].questions[0]
     expect(saved.media).toEqual({ kind: "image", path: "assets/q.webp" })
     expect(saved.revealMedia).toEqual({ kind: "image", path: "assets/r.webp" })
   })
@@ -284,7 +281,7 @@ describe("rpc wrappers", () => {
 
   it("explains that a quiz in a live game cannot be saved", async () => {
     setRpcError(
-      "upsert_game_with_questions",
+      "save_game",
       new Error(
         "This quiz is in a live game. End the game before you save changes.",
       ),
@@ -303,6 +300,34 @@ describe("rpc wrappers", () => {
         sections: [],
       }),
     ).rejects.toMatchObject({ key: "gameBuilderView.liveGameSaveError" })
+  })
+
+  it("explains that another window saved newer work", async () => {
+    setRpcError(
+      "save_game",
+      Object.assign(new Error("This quiz was changed in another window."), {
+        code: "PT409",
+      }),
+    )
+    await expect(
+      gameService.saveGame(makeGame(), { baseRevision: 1, editorId: "w" }),
+    ).rejects.toMatchObject({ key: "gameBuilderView.conflictError" })
+    expect(mockCalls.rpc.at(-1)).toMatchObject({
+      name: "save_game",
+      params: { p_game_id: "game-1", p_base_revision: 1, p_editor_id: "w" },
+    })
+  })
+
+  it("explains that an unfinished quiz cannot start a game", async () => {
+    setRpcError(
+      "create_live_session",
+      new Error(
+        "This quiz is not finished. Fill in every question before you start a game.",
+      ),
+    )
+    await expect(gameService.startSession("game-1")).rejects.toMatchObject({
+      key: "gameManageView.notReadyError",
+    })
   })
 
   it("hostAdvanceSessionPhase passes the expected phase", async () => {

@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue"
 import {
   ArrowRight,
   ChevronRight,
+  CircleAlert,
   Ellipsis,
   Pencil,
   Play,
@@ -207,6 +208,13 @@ onMounted(() => {
                   <p class="text-[color:var(--text-muted)]">
                     {{ t("libraryView.questionsCount", game.questionCount) }}
                   </p>
+                  <p
+                    v-if="!game.isReady && !game.activeSessionId"
+                    class="flex items-center gap-1.5 font-bold text-warning-text"
+                  >
+                    <CircleAlert class="size-4 shrink-0" aria-hidden="true" />
+                    {{ t("libraryView.notReady") }}
+                  </p>
                 </div>
               </div>
             </div>
@@ -225,6 +233,12 @@ onMounted(() => {
                 >
                   {{ t("common.openRoom") }}
                   <ArrowRight class="size-5" aria-hidden="true" />
+                </Button>
+              </template>
+              <template v-else-if="!game.isReady">
+                <Button :to="`/games/${game.gameId}/edit`">
+                  <Pencil class="size-5" aria-hidden="true" />
+                  {{ t("gameManageView.finishQuiz") }}
                 </Button>
               </template>
               <template v-else>
@@ -257,6 +271,7 @@ onMounted(() => {
                   class="absolute right-4 z-20 mt-2 grid w-56 max-w-[calc(100%-2rem)] gap-1 @lg:right-0 @lg:max-w-none rounded-[0.85rem] border-2 border-warm-border bg-white p-2 shadow-[0_14px_36px_rgba(36,24,18,0.16)]"
                 >
                   <RouterLink
+                    v-if="game.isReady"
                     :to="`/games/${game.gameId}/walkthrough`"
                     class="flex min-h-12 items-center rounded-[0.5rem] px-3 font-bold hover:bg-muted"
                   >
