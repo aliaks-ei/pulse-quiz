@@ -42,9 +42,9 @@ describe("mock backend: host screens", () => {
 
   it("saves a cover with a new quiz and restores automatic selection", async () => {
     const source = await gameService.getGame(MOCK_IDS.capitalsGame)
-    const id = await gameService.saveGame({
+    const { id } = await gameService.saveGame({
       ...source,
-      id: "",
+      id: crypto.randomUUID(),
       coverKey: "music",
     })
     const created = await gameService.getGame(id)
@@ -54,7 +54,10 @@ describe("mock backend: host screens", () => {
         (game) => game.gameId === id,
       )?.coverKey,
     ).toBe("music")
-    await gameService.saveGame({ ...created, coverKey: null })
+    await gameService.saveGame(
+      { ...created, coverKey: null },
+      { baseRevision: created.revision },
+    )
     reloadDb()
     expect((await gameService.getGame(id)).coverKey).toBeNull()
   })
@@ -92,10 +95,63 @@ describe("mock backend: host screens", () => {
 
   it("saves a quiz and reads it back", async () => {
     const draft = await gameService.getGame(MOCK_IDS.capitalsGame)
-    const gameId = await gameService.saveGame({ ...draft, title: "Renamed" })
+    const saved = await gameService.saveGame(
+      { ...draft, title: "Renamed" },
+      { baseRevision: draft.revision },
+    )
 
-    expect(gameId).toBe(MOCK_IDS.capitalsGame)
-    expect((await gameService.getGame(gameId)).title).toBe("Renamed")
+    expect(saved).toEqual({
+      id: MOCK_IDS.capitalsGame,
+      revision: draft.revision + 1,
+    })
+    expect((await gameService.getGame(saved.id)).title).toBe("Renamed")
+  })
+
+  it("saves an unfinished quiz but refuses to start a game with it", async () => {
+    const source = await gameService.getGame(MOCK_IDS.capitalsGame)
+    const [first] = source.questions
+    const unfinished = {
+      ...first,
+      prompt: "",
+      correctOptionId: "",
+      options: first.options.map((option) => ({ ...option, text: "" })),
+    }
+    const { id } = await gameService.saveGame({
+      ...source,
+      id: crypto.randomUUID(),
+      questions: [unfinished],
+      sections: [{ ...source.sections[0], questionIds: [first.id] }],
+    })
+
+    const stored = await gameService.getGame(id)
+    expect(stored.questions[0].prompt).toBe("")
+    expect(stored.questions[0].correctOptionId).toBe("")
+    expect((await gameService.getGameStatus(id))?.isReady).toBe(false)
+    await expect(gameService.startSession(id)).rejects.toMatchObject({
+      key: "gameManageView.notReadyError",
+    })
+  })
+
+  it("refuses a save from a window that missed a newer one", async () => {
+    const draft = await gameService.getGame(MOCK_IDS.capitalsGame)
+    await gameService.saveGame(draft, {
+      baseRevision: draft.revision,
+      editorId: "window-a",
+    })
+
+    await expect(
+      gameService.saveGame(draft, {
+        baseRevision: draft.revision,
+        editorId: "window-b",
+      }),
+    ).rejects.toMatchObject({ key: "gameBuilderView.conflictError" })
+    // The window that saved last may resend a save whose answer it lost.
+    await expect(
+      gameService.saveGame(draft, {
+        baseRevision: draft.revision,
+        editorId: "window-a",
+      }),
+    ).resolves.toMatchObject({ revision: draft.revision + 2 })
   })
 
   it("refuses to save a quiz that is in a live game", async () => {

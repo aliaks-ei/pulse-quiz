@@ -43,6 +43,7 @@ export const plManagementMessages = {
     questionsCount: "{count} pytanie. | {count} pytania. | {count} pytań.",
     updatedAt: "Zmieniony {value}.",
     liveNow: "Gra trwa · {code}",
+    notReady: "Niegotowy",
     quizDetails: "O quizie",
     room: "Gra",
     code: "Kod",
@@ -67,6 +68,10 @@ export const plManagementMessages = {
     questions: "Pytania",
     questionsHint: "Wybierz pytanie, aby zobaczyć odpowiedzi.",
     noQuestions: "Dodaj pytanie przed rozpoczęciem gry.",
+    notReadyError:
+      "Ten quiz nie jest gotowy. Uzupełnij wszystkie pytania, a potem rozpocznij grę.",
+    notReadyTitle: "Ten quiz nie jest jeszcze gotowy.",
+    finishQuiz: "Dokończ quiz",
     updated: "Zmieniony",
     defaultQuestionPoints: "Punkty za dobrą odpowiedź",
     room: "Gra",
@@ -117,10 +122,26 @@ export const plManagementMessages = {
       "Brak miejsca. Wykorzystano {used} z {limit} MB. Usuń niepotrzebne pliki i spróbuj ponownie.",
     saveError: "Nie udało się zapisać quizu. Spróbuj ponownie.",
     liveGameSaveError:
-      "Ten quiz jest teraz w trwającej grze. Zakończ grę, a potem zapisz zmiany.",
+      "Ten quiz jest teraz w trwającej grze. Zakończ grę, aby zapisać zmiany.",
+    conflictError:
+      "Ten quiz zmieniono w innym oknie. Odśwież stronę, aby zobaczyć najnowszą wersję.",
+    autosaveSaved: "Wszystkie zmiany zapisane",
+    autosaveNeedsName: "Wpisz nazwę, aby zapisać quiz.",
+    autosaveBlocked: "Zmiany nie są zapisane. {reason}",
+    autosaveError: "Nie udało się zapisać. Spróbujemy ponownie.",
+    autosaveRetry: "Spróbuj teraz",
+    reload: "Odśwież",
+    done: "Gotowe",
+    leaveTitle: "Wyjść bez zapisywania?",
+    leaveBody:
+      "Ostatnie zmiany nie są jeszcze zapisane. Jeśli wyjdziesz teraz, przepadną.",
+    leaveUploadingBody:
+      "Plik wciąż się przesyła. Jeśli wyjdziesz teraz, nie trafi do quizu.",
+    leaveConfirm: "Wyjdź",
+    leaveCancel: "Zostań",
     step1Name: "Nazwa",
     step2Name: "Pytania",
-    step3Name: "Sprawdź i zapisz",
+    step3Name: "Sprawdź",
     editTitle: "Zmień quiz",
     newTitle: "Nazwij quiz",
     quizTitle: "Nazwa quizu",
@@ -171,8 +192,9 @@ export const plManagementMessages = {
     questionRound: "Runda",
     moveUp: "W górę",
     moveDown: "W dół",
-    checkTitle: "Sprawdź i zapisz",
-    fixFirst: "Najpierw popraw:",
+    checkTitle: "Sprawdź quiz",
+    readyFirst: "Zanim zaczniesz grę, dokończ:",
+    blockersTitle: "Popraw, aby zapisać zmiany:",
     backToQuestions: "Wróć do pytań",
     readyBody:
       "Quiz „{title}” ma {count} pytanie. Każde pytanie ma dobrą odpowiedź. | Quiz „{title}” ma {count} pytania. Każde pytanie ma dobrą odpowiedź. | Quiz „{title}” ma {count} pytań. Każde pytanie ma dobrą odpowiedź.",
@@ -207,7 +229,7 @@ export const plManagementMessages = {
     defaultSectionIntermissionBody:
       "Możesz to zmienić dla każdej rundy powyżej.",
     afterSave:
-      "Po zapisaniu możesz rozpocząć grę albo najpierw wypróbować quiz samodzielnie.",
+      "Quiz zapisuje się sam, gdy piszesz. Gdy będzie gotowy, możesz rozpocząć grę albo najpierw wypróbować go samodzielnie.",
     loadError: "Nie udało się otworzyć tego quizu. Spróbuj ponownie.",
     uploadError: "Nie udało się wysłać obrazka. Spróbuj innego.",
     heicConvertError:

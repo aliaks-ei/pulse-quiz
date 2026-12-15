@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { getAppLocale, setAppLocale } from "@/i18n"
+import { UserFacingError } from "@/lib/userFacingError"
 import { gameService } from "@/services/gameService"
 import { useGameBuilderStore } from "@/stores/gameBuilder"
 
@@ -15,12 +16,16 @@ describe("gameBuilder store", () => {
   })
 
   it("releases replaced media only after the quiz is saved", async () => {
-    vi.spyOn(gameService, "saveGame").mockResolvedValue("game-1")
+    vi.spyOn(gameService, "saveGame").mockResolvedValue({
+      id: "game-1",
+      revision: 1,
+    })
     const release = vi
       .spyOn(gameService, "deleteUploadedMedia")
       .mockResolvedValue()
     const store = useGameBuilderStore()
     store.reset()
+    store.title = "Trivia"
     store.questions[0].media = { kind: "image", path: "assets/new.webp" }
 
     store.discardMedia("assets/old.webp")
@@ -39,10 +44,98 @@ describe("gameBuilder store", () => {
       .mockResolvedValue()
     const store = useGameBuilderStore()
     store.reset()
+    store.title = "Trivia"
     store.discardMedia("assets/old.webp")
 
     await expect(store.save()).rejects.toThrow("offline")
     expect(release).not.toHaveBeenCalled()
+    expect(store.saveStatus).toBe("error")
+    expect(store.isDirty).toBe(true)
+  })
+
+  it("creates the quiz on the first save and sends its revision after", async () => {
+    const save = vi
+      .spyOn(gameService, "saveGame")
+      .mockResolvedValueOnce({ id: "x", revision: 1 })
+      .mockResolvedValueOnce({ id: "x", revision: 2 })
+    const store = useGameBuilderStore()
+    store.reset()
+    const id = store.id
+    store.title = "Trivia"
+
+    expect(store.isCreated).toBe(false)
+    await store.save()
+    expect(store.isCreated).toBe(true)
+    expect(store.isDirty).toBe(false)
+    expect(store.saveStatus).toBe("saved")
+
+    // Nothing changed: no request.
+    await store.save()
+    expect(save).toHaveBeenCalledTimes(1)
+
+    store.questions[0].prompt = "Capital of France?"
+    await store.save()
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save.mock.calls[0][0].id).toBe(id)
+    expect(save.mock.calls[0][1]).toMatchObject({ baseRevision: null })
+    expect(save.mock.calls[1][1]).toMatchObject({ baseRevision: 1 })
+  })
+
+  it("does not save without a name, and saves an unfinished question", async () => {
+    const save = vi
+      .spyOn(gameService, "saveGame")
+      .mockResolvedValue({ id: "x", revision: 1 })
+    const store = useGameBuilderStore()
+    store.reset()
+
+    await store.save()
+    expect(save).not.toHaveBeenCalled()
+    expect(store.saveStatus).toBe("blocked")
+
+    store.title = "Trivia"
+    await store.save()
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(store.isReady).toBe(false)
+  })
+
+  it("runs one save at a time and saves edits made meanwhile", async () => {
+    let finishFirst: (value: {
+      id: string
+      revision: number
+    }) => void = () => {}
+    const save = vi
+      .spyOn(gameService, "saveGame")
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = resolve)),
+      )
+      .mockResolvedValueOnce({ id: "x", revision: 2 })
+    const store = useGameBuilderStore()
+    store.reset()
+    store.title = "Trivia"
+
+    const first = store.save()
+    store.questions[0].prompt = "Typed while saving"
+    const second = store.save()
+    expect(save).toHaveBeenCalledTimes(1)
+
+    finishFirst({ id: "x", revision: 1 })
+    await Promise.all([first, second])
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save.mock.calls[1][0].questions[0].prompt).toBe("Typed while saving")
+    expect(store.isDirty).toBe(false)
+  })
+
+  it("stops saving after another window saved newer work", async () => {
+    vi.spyOn(gameService, "saveGame").mockRejectedValue(
+      new UserFacingError("gameBuilderView.conflictError", "conflict"),
+    )
+    const store = useGameBuilderStore()
+    store.reset()
+    store.title = "Trivia"
+
+    await expect(store.save()).rejects.toThrow("conflict")
+    expect(store.saveStatus).toBe("conflict")
+    expect(store.isStopped).toBe(true)
   })
 
   it("starts with empty i18n for every field", () => {
@@ -130,21 +223,21 @@ describe("gameBuilder store", () => {
       option.text = `Answer ${index + 1}`
     })
 
-    expect(store.validationIssues).toContainEqual({
+    expect(store.readinessIssues).toContainEqual({
       message: "Question 1: choose the right answer.",
       questionId: store.questions[0].id,
       target: "correct-answer",
     })
     store.questions[0].correctOptionId = store.questions[0].options[0].id
-    expect(store.isValid).toBe(true)
+    expect(store.isReady).toBe(true)
 
     store.setDefaultAnswerRevealSeconds(0)
-    expect(store.validationErrors).toContain(
+    expect(store.blockerIssues.map(({ message }) => message)).toContain(
       "Choose how long the answer stays on the TV: 1 to 300 seconds.",
     )
 
     store.setDefaultAnswerRevealSeconds(301)
-    expect(store.validationErrors).toContain(
+    expect(store.blockerIssues.map(({ message }) => message)).toContain(
       "Choose how long the answer stays on the TV: 1 to 300 seconds.",
     )
   })

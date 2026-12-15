@@ -3,23 +3,64 @@ import { computed, ref } from "vue"
 
 import { currentAppLocale, i18n, translate } from "@/i18n"
 import type { AppLocale } from "@/i18n/locale"
-import { gameService } from "@/services/gameService"
+import {
+  getReadinessIssues,
+  getSaveBlockers,
+  type QuizIssue,
+} from "@/lib/quizReadiness"
+import { getUserFacingError, UserFacingError } from "@/lib/userFacingError"
+import {
+  gameService,
+  withoutMediaUrl,
+  type SaveGameInput,
+} from "@/services/gameService"
 import {
   DEFAULT_ANSWER_REVEAL_SECONDS,
   DEFAULT_QUESTION_POINTS,
   DEFAULT_QUESTION_SECONDS,
   DEFAULT_SECTION_INTERMISSION_SECONDS,
-  MAX_ANSWER_REVEAL_SECONDS,
   type I18nMap,
-  MAX_QUESTION_POINTS,
-  MAX_SECTION_INTERMISSION_SECONDS,
-  MIN_ANSWER_REVEAL_SECONDS,
-  MIN_QUESTION_POINTS,
-  MIN_SECTION_INTERMISSION_SECONDS,
   type Game,
   type GameSection,
   type QuizQuestion,
 } from "@/types/domain"
+
+// idle: nothing to save yet. blocked: a value the database refuses.
+// conflict: another window saved newer work. live: the quiz is in a game.
+export type SaveStatus =
+  | "idle"
+  | "saving"
+  | "saved"
+  | "error"
+  | "blocked"
+  | "conflict"
+  | "live"
+
+export interface BuilderIssue {
+  message: string
+  questionId?: string
+  target?: string
+}
+
+function toBuilderIssues(issues: QuizIssue[]): BuilderIssue[] {
+  return issues.map(({ key, params, questionId, target }) => ({
+    message: translate(key, params),
+    questionId,
+    target,
+  }))
+}
+
+// What the server stores, without the presigned URLs that change per viewer.
+function serialize(input: SaveGameInput) {
+  return JSON.stringify({
+    ...input,
+    questions: input.questions.map((question) => ({
+      ...question,
+      media: withoutMediaUrl(question.media),
+      revealMedia: withoutMediaUrl(question.revealMedia),
+    })),
+  })
+}
 
 function createEmptyQuestion(
   position: number,
@@ -81,6 +122,17 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
   const questions = ref<QuizQuestion[]>([])
   const sections = ref<GameSection[]>([])
   const isSaving = ref(false)
+  // Null until the server has the quiz. The id is chosen here, so a retried
+  // first save finds the quiz it created instead of making another.
+  const revision = ref<number | null>(null)
+  const saveStatus = ref<SaveStatus>("idle")
+  const saveErrorMessage = ref<string | null>(null)
+  const lastSavedAt = ref<number | null>(null)
+  const savedSnapshot = ref<string | null>(null)
+  // One per window: lets this window retry a save whose answer was lost.
+  const editorId = crypto.randomUUID()
+  let running: Promise<void> | null = null
+  let rerun = false
   // Media the host replaced or removed. The saved quiz still shows it until
   // the next save lands, so it is only handed to the reaper after that.
   const discardedMediaPaths = new Set<string>()
@@ -116,8 +168,12 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
 
   function reset(game?: Game) {
     discardedMediaPaths.clear()
+    saveStatus.value = "idle"
+    saveErrorMessage.value = null
+    lastSavedAt.value = null
     if (!game) {
-      id.value = ""
+      id.value = crypto.randomUUID()
+      revision.value = null
       title.value = ""
       coverKey.value = null
       primaryLocale.value = currentAppLocale.value
@@ -142,10 +198,13 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
         ],
         [firstQuestion],
       )
+      // Untouched, a new quiz has nothing to save.
+      savedSnapshot.value = serialize(buildInput())
       return
     }
 
     id.value = game.id
+    revision.value = game.revision
     title.value = game.title
     coverKey.value = game.coverKey ?? null
     primaryLocale.value = game.primaryLocale
@@ -186,11 +245,12 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
           ...option,
           textI18n: option.textI18n ?? {},
         })),
+        // An unfinished quiz may have no right answer yet; keep it unpicked.
         correctOptionId: nextOptions.some(
           (option) => option.id === question.correctOptionId,
         )
           ? question.correctOptionId
-          : nextOptions[0].id,
+          : "",
       }
     })
 
@@ -211,6 +271,9 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
           ]
 
     syncStructure(nextSections, nextQuestions)
+    // A quiz saved with only a name opens on its first, empty question.
+    if (!questions.value.length) addQuestion()
+    savedSnapshot.value = serialize(buildInput())
   }
 
   function addQuestion() {
@@ -353,196 +416,117 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     }
   }
 
-  async function save() {
-    isSaving.value = true
-    try {
-      const gameId = await gameService.saveGame({
-        id: id.value,
-        title: title.value,
-        coverKey: coverKey.value,
-        primaryLocale: id.value ? primaryLocale.value : currentAppLocale.value,
-        titleI18n: titleI18n.value,
-        defaultQuestionPoints: defaultQuestionPoints.value,
-        defaultSectionIntermissionSeconds:
-          defaultSectionIntermissionSeconds.value,
-        defaultAnswerRevealSeconds: defaultAnswerRevealSeconds.value,
-        manualQuestionAdvance: manualQuestionAdvance.value,
-        questions: questions.value,
-        sections: sections.value,
-      })
+  function buildInput(): SaveGameInput {
+    return {
+      id: id.value,
+      title: title.value,
+      coverKey: coverKey.value,
+      primaryLocale:
+        revision.value === null ? currentAppLocale.value : primaryLocale.value,
+      titleI18n: titleI18n.value,
+      defaultQuestionPoints: defaultQuestionPoints.value,
+      defaultSectionIntermissionSeconds:
+        defaultSectionIntermissionSeconds.value,
+      defaultAnswerRevealSeconds: defaultAnswerRevealSeconds.value,
+      manualQuestionAdvance: manualQuestionAdvance.value,
+      questions: questions.value,
+      sections: sections.value,
+    }
+  }
 
-      id.value = gameId
+  const snapshot = computed(() => serialize(buildInput()))
+  const isDirty = computed(() => snapshot.value !== savedSnapshot.value)
+  const isCreated = computed(() => revision.value !== null)
+  const blockerIssues = computed(() => {
+    // Recompute the messages when the locale changes.
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+    i18n.global.locale
+    return toBuilderIssues(getSaveBlockers(buildInput()))
+  })
+  const readinessIssues = computed(() => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+    i18n.global.locale
+    return toBuilderIssues(getReadinessIssues({ questions: questions.value }))
+  })
+  const isReady = computed(
+    () => !blockerIssues.value.length && !readinessIssues.value.length,
+  )
+  // Stopped until the host acts: another window, or a live game.
+  const isStopped = computed(
+    () => saveStatus.value === "conflict" || saveStatus.value === "live",
+  )
+
+  async function saveOnce() {
+    if (blockerIssues.value.length) {
+      saveStatus.value = "blocked"
+      return
+    }
+
+    const input = buildInput()
+    const body = serialize(input)
+    if (body === savedSnapshot.value) {
+      if (saveStatus.value !== "saved" && isCreated.value) {
+        saveStatus.value = "saved"
+      }
+      return
+    }
+
+    isSaving.value = true
+    saveStatus.value = "saving"
+    try {
+      const saved = await gameService.saveGame(input, {
+        baseRevision: revision.value,
+        editorId,
+      })
+      revision.value = saved.revision
+      savedSnapshot.value = body
+      lastSavedAt.value = Date.now()
+      saveErrorMessage.value = null
+      saveStatus.value = "saved"
       void releaseDiscardedMedia()
-      return gameId
+    } catch (error) {
+      const key = error instanceof UserFacingError ? error.key : null
+      saveStatus.value =
+        key === "gameBuilderView.conflictError"
+          ? "conflict"
+          : key === "gameBuilderView.liveGameSaveError"
+            ? "live"
+            : "error"
+      saveErrorMessage.value = getUserFacingError(
+        error,
+        "gameBuilderView.autosaveError",
+      )
+      throw error
     } finally {
       isSaving.value = false
     }
   }
 
-  const validationIssues = computed(() => {
-    // Reactivity hook: recompute validation messages when the locale changes.
-    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-    i18n.global.locale
-    const issues: { message: string; questionId?: string; target?: string }[] =
-      []
-    const addError = (message: string) => issues.push({ message })
-
-    if (!title.value.trim()) {
-      addError(translate("gameBuilderView.validation.addQuizTitle"))
+  // Saves the quiz as it is now. Calls made while a save runs are merged
+  // into one more save after it, so saves never overlap or arrive out of order.
+  async function save(): Promise<void> {
+    if (running) {
+      rerun = true
+      return running
     }
 
-    if (!questions.value.length) {
-      addError(translate("gameBuilderView.validation.addQuestion"))
-    }
-
-    if (
-      defaultQuestionPoints.value < MIN_QUESTION_POINTS ||
-      defaultQuestionPoints.value > MAX_QUESTION_POINTS
-    ) {
-      addError(
-        translate("gameBuilderView.validation.setDefaultPoints", {
-          min: MIN_QUESTION_POINTS,
-          max: MAX_QUESTION_POINTS,
-        }),
-      )
-    }
-
-    if (
-      defaultSectionIntermissionSeconds.value <
-        MIN_SECTION_INTERMISSION_SECONDS ||
-      defaultSectionIntermissionSeconds.value > MAX_SECTION_INTERMISSION_SECONDS
-    ) {
-      addError(
-        translate("gameBuilderView.validation.setDefaultSectionIntermission", {
-          min: MIN_SECTION_INTERMISSION_SECONDS,
-          max: MAX_SECTION_INTERMISSION_SECONDS,
-        }),
-      )
-    }
-
-    if (
-      defaultAnswerRevealSeconds.value < MIN_ANSWER_REVEAL_SECONDS ||
-      defaultAnswerRevealSeconds.value > MAX_ANSWER_REVEAL_SECONDS
-    ) {
-      addError(
-        translate("gameBuilderView.validation.setDefaultAnswerReveal", {
-          min: MIN_ANSWER_REVEAL_SECONDS,
-          max: MAX_ANSWER_REVEAL_SECONDS,
-        }),
-      )
-    }
-
-    sections.value.forEach((section, index) => {
-      if (!section.title.trim()) {
-        addError(
-          translate("gameBuilderView.validation.addSectionTitle", {
-            number: index + 1,
-          }),
-        )
+    running = (async () => {
+      try {
+        do {
+          rerun = false
+          await saveOnce()
+        } while (rerun && !isStopped.value)
+      } finally {
+        running = null
       }
+    })()
+    return running
+  }
 
-      if (section.questionIds.length === 0) {
-        addError(
-          translate("gameBuilderView.validation.addSectionQuestion", {
-            number: index + 1,
-          }),
-        )
-      }
-
-      if (
-        index > 0 &&
-        section.intermissionMode === "timer" &&
-        (section.intermissionSeconds == null ||
-          section.intermissionSeconds < MIN_SECTION_INTERMISSION_SECONDS ||
-          section.intermissionSeconds > MAX_SECTION_INTERMISSION_SECONDS)
-      ) {
-        addError(
-          translate("gameBuilderView.validation.setSectionIntermission", {
-            number: index + 1,
-            min: MIN_SECTION_INTERMISSION_SECONDS,
-            max: MAX_SECTION_INTERMISSION_SECONDS,
-          }),
-        )
-      }
-    })
-
-    questions.value.forEach((question, index) => {
-      const addQuestionError = (target: string, message: string) =>
-        issues.push({ message, questionId: question.id, target })
-      if (!question.prompt.trim()) {
-        addQuestionError(
-          "question-prompt",
-          translate("gameBuilderView.validation.addQuestionText", {
-            number: index + 1,
-          }),
-        )
-      }
-
-      if (question.durationSeconds < 5 || question.durationSeconds > 300) {
-        addQuestionError(
-          "question-timer",
-          translate("gameBuilderView.validation.setTimer", {
-            number: index + 1,
-          }),
-        )
-      }
-
-      if (
-        question.points < MIN_QUESTION_POINTS ||
-        question.points > MAX_QUESTION_POINTS
-      ) {
-        addQuestionError(
-          "question-points",
-          translate("gameBuilderView.validation.setPoints", {
-            number: index + 1,
-            min: MIN_QUESTION_POINTS,
-            max: MAX_QUESTION_POINTS,
-          }),
-        )
-      }
-
-      if (question.options.length !== 4) {
-        addQuestionError(
-          "answers-heading",
-          translate("gameBuilderView.validation.needsAnswers", {
-            number: index + 1,
-          }),
-        )
-      }
-
-      if (question.options.some((option) => !option.text.trim())) {
-        addQuestionError(
-          "empty-answer",
-          translate("gameBuilderView.validation.fillAnswers", {
-            number: index + 1,
-          }),
-        )
-      }
-
-      if (
-        !question.options.some(
-          (option) => option.id === question.correctOptionId,
-        )
-      ) {
-        addQuestionError(
-          "correct-answer",
-          translate("gameBuilderView.validation.pickCorrect", {
-            number: index + 1,
-          }),
-        )
-      }
-    })
-
-    return issues
-  })
-
-  const validationErrors = computed(() =>
-    validationIssues.value.map(({ message }) => message),
-  )
-
-  const isValid = computed(() => {
-    return validationErrors.value.length === 0
-  })
+  // Resumes after the host changed something in a live quiz's game.
+  function clearStop() {
+    if (saveStatus.value === "live") saveStatus.value = "idle"
+  }
 
   return {
     id,
@@ -557,9 +541,17 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     questions,
     sections,
     isSaving,
-    isValid,
-    validationErrors,
-    validationIssues,
+    revision,
+    saveStatus,
+    saveErrorMessage,
+    lastSavedAt,
+    snapshot,
+    isDirty,
+    isCreated,
+    isStopped,
+    blockerIssues,
+    readinessIssues,
+    isReady,
     reset,
     addQuestion,
     moveQuestion,
@@ -569,5 +561,6 @@ export const useGameBuilderStore = defineStore("gameBuilder", () => {
     setDefaultAnswerRevealSeconds,
     setManualQuestionAdvance,
     save,
+    clearStop,
   }
 })

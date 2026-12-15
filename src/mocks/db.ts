@@ -18,6 +18,8 @@ export interface MockUser {
 export type MockGame = GameWithQuestionsRow & {
   title_i18n: I18nMapRow
   deleted_at: string | null
+  /** The builder window that made the latest revision. */
+  last_editor_id?: string | null
 }
 
 export interface MockSession {

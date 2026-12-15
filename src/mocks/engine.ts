@@ -369,8 +369,9 @@ function answerForBots(
     const wrong = question.options.filter(
       (option) => option.id !== question.correct_option_id,
     )
+    // Games start only for finished quizzes, so the right answer is set.
     const optionId =
-      roll % 10 < 6 || !wrong.length
+      (roll % 10 < 6 || !wrong.length) && question.correct_option_id
         ? question.correct_option_id
         : wrong[roll % wrong.length].id
     insertAnswer(session, player, question, optionId, partIndex)
@@ -768,6 +769,7 @@ function gameStatusRow(game: MockGame): GameStatusRow {
       : 0,
     active_host_connected: host ? isPlayerConnected(host) : false,
     active_session_updated_at: active?.updated_at ?? null,
+    is_ready: isGameReady(game),
   }
 }
 
@@ -816,23 +818,24 @@ function pastSessionRows(user: MockUser): PastSessionRow[] {
 
 interface SavedQuestion {
   id: string
-  prompt: string
+  prompt?: string
   promptI18n?: GameQuestionRow["prompt_i18n"]
-  durationSeconds: number
-  points: number
-  correctOptionId: string
+  durationSeconds?: number
+  points?: number
+  correctOptionId?: string | null
   media?: GameQuestionRow["media"]
   revealMedia?: GameQuestionRow["reveal_media"]
   revealText?: string | null
   revealTextI18n?: GameQuestionRow["reveal_text_i18n"]
-  options: Array<{
+  options?: Array<{
     id: string
-    text: string
+    text?: string
     textI18n?: GameQuestionRow["prompt_i18n"]
   }>
 }
 
 interface SavedGame {
+  title?: string
   coverKey?: string | null
   primaryLocale?: string
   titleI18n?: MockGame["title_i18n"]
@@ -850,18 +853,150 @@ interface SavedGame {
   }>
 }
 
-function upsertGame(params: Params) {
+function hasLiveGame(game: MockGame) {
+  return db.sessions.some(
+    (session) => session.game_id === game.id && session.phase !== "finished",
+  )
+}
+
+/** private.game_is_ready: every question complete, so a game can start. */
+function isGameReady(game: MockGame) {
+  return (
+    game.questions.length > 0 &&
+    game.questions.every(
+      (question) =>
+        question.prompt.trim() !== "" &&
+        question.correct_option_id != null &&
+        question.options.filter((option) => option.text.trim() !== "")
+          .length === 4,
+    ) &&
+    (game.sections ?? []).every(
+      (section) => (section.question_ids ?? []).length > 0,
+    )
+  )
+}
+
+function inRange(value: number, min: number, max: number) {
+  return Number.isInteger(value) && value >= min && value <= max
+}
+
+/** public.save_game: stores the quiz finished or not, and creates it. */
+function saveGame(params: Params) {
   const user = requirePermanentUser()
-  const title = String(params.p_title ?? "").trim()
+  const gameId = params.p_game_id as string | undefined
+  if (!gameId) fail("Game id is required")
+
+  const payload = (params.p_game ?? {}) as SavedGame
+  const title = String(payload.title ?? "").trim()
   if (!title) fail("Game title is required")
 
-  const payload = (params.p_questions ?? {}) as SavedGame
-  let game: MockGame
-  if (params.p_game_id) {
-    game = ownedGame(params.p_game_id, user)
-  } else {
+  const baseRevision = (params.p_base_revision as number | null) ?? null
+  const editorId = (params.p_editor_id as string | null) ?? null
+  let game = findGame(gameId) ?? null
+
+  if (game) {
+    if (game.owner_id !== user.id || game.deleted_at) {
+      fail("Game not found or not owned by current user")
+    }
+    const revision = game.revision ?? 0
+    if (
+      baseRevision !== null &&
+      baseRevision !== revision &&
+      (editorId === null || game.last_editor_id !== editorId)
+    ) {
+      throw new MockRpcError(
+        "This quiz was changed in another window.",
+        "PT409",
+      )
+    }
+    if (hasLiveGame(game)) {
+      fail("This quiz is in a live game. End the game before you save changes.")
+    }
+  } else if ((baseRevision ?? 0) !== 0) {
+    fail("Game not found or not owned by current user")
+  }
+
+  const defaultQuestionPoints =
+    payload.defaultQuestionPoints ?? game?.default_question_points ?? 1
+  const defaultSectionIntermissionSeconds =
+    payload.defaultSectionIntermissionSeconds ??
+    game?.default_section_intermission_seconds ??
+    10
+  const defaultAnswerRevealSeconds =
+    payload.defaultAnswerRevealSeconds ??
+    game?.default_answer_reveal_seconds ??
+    5
+  if (!inRange(defaultQuestionPoints, 1, 10)) {
+    fail("Default question points must be between 1 and 10")
+  }
+  if (!inRange(defaultSectionIntermissionSeconds, 0, 300)) {
+    fail("Default section intermission must be between 0 and 300 seconds")
+  }
+  if (!inRange(defaultAnswerRevealSeconds, 1, 300)) {
+    fail("Default answer reveal must be between 1 and 300 seconds")
+  }
+
+  const questions: GameQuestionRow[] = []
+  const sections = (payload.sections ?? [])
+    // A round with no questions is not stored.
+    .filter((section) => section.questions?.length)
+    .map((section, index) => {
+      if (!section.title?.trim()) fail("Section title is required")
+      const questionIds = (section.questions ?? []).map((question) => {
+        const options = question.options ?? []
+        if (options.length !== 4) {
+          fail("Each question must include exactly four options")
+        }
+        const points = question.points ?? defaultQuestionPoints
+        if (!inRange(points, 1, 10)) {
+          fail("Question points must be between 1 and 10")
+        }
+        const duration = question.durationSeconds ?? 20
+        if (!inRange(duration, 5, 300)) {
+          fail("Question time must be between 5 and 300 seconds")
+        }
+        const correct = question.correctOptionId || null
+        questions.push({
+          id: question.id,
+          section_id: section.id,
+          position: questions.length,
+          prompt: (question.prompt ?? "").trim(),
+          prompt_i18n: question.promptI18n ?? {},
+          duration_seconds: duration,
+          points,
+          correct_option_id: options.some(({ id }) => id === correct)
+            ? correct
+            : null,
+          media: question.media ?? null,
+          reveal_media: question.revealMedia ?? null,
+          reveal_text: question.revealText?.trim() || null,
+          reveal_text_i18n: question.revealTextI18n ?? {},
+          options: options.map((option) => ({
+            id: option.id,
+            text: (option.text ?? "").trim(),
+            text_i18n: option.textI18n ?? {},
+          })),
+        })
+        return question.id
+      })
+
+      return {
+        id: section.id,
+        position: index,
+        title: section.title.trim(),
+        title_i18n: section.titleI18n ?? {},
+        intermission_mode: section.intermissionMode ?? "inherit",
+        intermission_seconds:
+          section.intermissionMode === "timer"
+            ? (section.intermissionSeconds ?? null)
+            : null,
+        question_ids: questionIds,
+      }
+    })
+
+  if (!game) {
     game = {
-      id: uuid(),
+      id: gameId,
       title,
       cover_key: null,
       primary_locale: "en",
@@ -873,6 +1008,7 @@ function upsertGame(params: Params) {
       manual_question_advance: false,
       created_at: nowIso(),
       updated_at: nowIso(),
+      revision: 0,
       questions: [],
       sections: [],
       deleted_at: null,
@@ -880,72 +1016,37 @@ function upsertGame(params: Params) {
     db.games.push(game)
   }
 
-  if (
-    db.sessions.some(
-      (session) => session.game_id === game.id && session.phase !== "finished",
-    )
-  ) {
-    fail("This quiz is in a live game. End the game before you save changes.")
-  }
-
-  const questions: GameQuestionRow[] = []
-  const sections = (payload.sections ?? []).map((section, index) => {
-    if (!section.title?.trim()) fail("Section title is required")
-    const questionIds = (section.questions ?? []).map((question) => {
-      questions.push({
-        id: question.id,
-        section_id: section.id,
-        position: questions.length,
-        prompt: question.prompt,
-        prompt_i18n: question.promptI18n ?? {},
-        duration_seconds: question.durationSeconds,
-        points: question.points,
-        correct_option_id: question.correctOptionId,
-        media: question.media ?? null,
-        reveal_media: question.revealMedia ?? null,
-        reveal_text: question.revealText ?? null,
-        reveal_text_i18n: question.revealTextI18n ?? {},
-        options: question.options.map((option) => ({
-          id: option.id,
-          text: option.text,
-          text_i18n: option.textI18n ?? {},
-        })),
-      })
-      return question.id
-    })
-
-    return {
-      id: section.id,
-      position: index,
-      title: section.title,
-      title_i18n: section.titleI18n ?? {},
-      intermission_mode: section.intermissionMode ?? "inherit",
-      intermission_seconds: section.intermissionSeconds ?? null,
-      question_ids: questionIds,
-    }
-  })
-
   Object.assign(game, {
     title,
-    primary_locale: payload.primaryLocale ?? game.primary_locale,
+    primary_locale: payload.primaryLocale || game.primary_locale,
     cover_key:
       payload.coverKey === undefined ? game.cover_key : payload.coverKey,
     title_i18n: payload.titleI18n ?? game.title_i18n,
-    default_question_points:
-      payload.defaultQuestionPoints ?? game.default_question_points,
-    default_section_intermission_seconds:
-      payload.defaultSectionIntermissionSeconds ??
-      game.default_section_intermission_seconds,
-    default_answer_reveal_seconds:
-      payload.defaultAnswerRevealSeconds ?? game.default_answer_reveal_seconds,
+    default_question_points: defaultQuestionPoints,
+    default_section_intermission_seconds: defaultSectionIntermissionSeconds,
+    default_answer_reveal_seconds: defaultAnswerRevealSeconds,
     manual_question_advance:
       payload.manualQuestionAdvance ?? game.manual_question_advance,
     questions,
     sections,
+    revision: (game.revision ?? 0) + 1,
+    last_editor_id: editorId,
     updated_at: nowIso(),
   })
 
-  return game.id
+  return { id: game.id, revision: game.revision }
+}
+
+/** Pages loaded before autosave send the old shape. */
+function upsertGame(params: Params) {
+  const result = saveGame({
+    p_game_id: params.p_game_id ?? uuid(),
+    p_game: {
+      ...((params.p_questions ?? {}) as SavedGame),
+      title: params.p_title,
+    },
+  })
+  return result.id
 }
 
 function generateInviteCode() {
@@ -975,6 +1076,11 @@ function createLiveSession(params: Params) {
   if (session) {
     syncSession(session)
   } else {
+    if (!isGameReady(game)) {
+      fail(
+        "This quiz is not finished. Fill in every question before you start a game.",
+      )
+    }
     const first = partitions(game)[0]
     const now = nowIso()
     session = {
@@ -1318,6 +1424,7 @@ const reads: Record<string, (params: Params) => unknown> = {
 }
 
 const writes: Record<string, (params: Params) => unknown> = {
+  save_game: saveGame,
   upsert_game_with_questions: upsertGame,
 
   set_game_answer_reveal_settings: (params) => {

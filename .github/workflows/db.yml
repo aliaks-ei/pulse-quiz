@@ -42,3 +42,9 @@ jobs:
           postgresql://postgres:postgres@127.0.0.1:54322/postgres
           --set ON_ERROR_STOP=1
           --file supabase/tests/question_media.sql
+      - name: Assert an unfinished quiz saves but cannot be hosted
+        run: >-
+          psql
+          postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          --set ON_ERROR_STOP=1
+          --file supabase/tests/quiz_autosave.sql

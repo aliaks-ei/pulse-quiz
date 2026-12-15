@@ -146,6 +146,8 @@ export interface Game {
   manualQuestionAdvance: boolean
   createdAt: string
   updatedAt: string
+  // Counts saves; the builder sends it back so a stale window cannot overwrite.
+  revision: number
   questions: QuizQuestion[]
   sections: GameSection[]
 }
@@ -172,6 +174,8 @@ export interface GameStatusSummary {
   activePlayerCount: number
   activeHostConnected: boolean
   activeSessionUpdatedAt: string | null
+  // Every question complete, so a game can start.
+  isReady: boolean
 }
 
 export interface SessionPlayer {

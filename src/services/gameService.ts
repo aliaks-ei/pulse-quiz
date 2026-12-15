@@ -52,6 +52,26 @@ function isAllowedQuestionMediaType(file: File) {
   )
 }
 
+export type SaveGameInput = Pick<
+  Game,
+  | "id"
+  | "title"
+  | "primaryLocale"
+  | "titleI18n"
+  | "coverKey"
+  | "defaultQuestionPoints"
+  | "defaultSectionIntermissionSeconds"
+  | "defaultAnswerRevealSeconds"
+  | "manualQuestionAdvance"
+  | "questions"
+  | "sections"
+>
+
+export interface SavedGame {
+  id: string
+  revision: number
+}
+
 export function validateQuestionMediaFile(file: File) {
   if (!isAllowedQuestionMediaType(file)) {
     throw new UserFacingError(
@@ -218,7 +238,7 @@ function normalizeQuestionRecord(
     promptI18n: normalizeI18nMap(question.prompt_i18n),
     durationSeconds: question.duration_seconds,
     points: question.points ?? DEFAULT_POINTS,
-    correctOptionId: question.correct_option_id,
+    correctOptionId: question.correct_option_id ?? "",
     media: attachMediaUrl(question.media, urls),
     revealMedia: attachMediaUrl(question.reveal_media, urls),
     revealText: question.reveal_text,
@@ -302,6 +322,7 @@ function normalizeGameRecord(
     manualQuestionAdvance: Boolean(row.manual_question_advance),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    revision: row.revision ?? 0,
     questions,
     sections: deriveSections(questions, row.sections),
   }
@@ -335,6 +356,7 @@ function normalizeGameStatusRecord(row: GameStatusRow): GameStatusSummary {
     activePlayerCount: row.active_player_count ?? 0,
     activeHostConnected: Boolean(row.active_host_connected),
     activeSessionUpdatedAt: row.active_session_updated_at ?? null,
+    isReady: row.is_ready ?? (row.question_count ?? 0) > 0,
   }
 }
 
@@ -463,22 +485,12 @@ export const gameService = {
     return (data ?? []).map(normalizePastSessionRecord)
   },
 
+  // Saves the whole quiz, finished or not, and creates it on the first call.
+  // The builder chooses the id, so a retried first save cannot make two quizzes.
   async saveGame(
-    game: Pick<
-      Game,
-      | "id"
-      | "title"
-      | "primaryLocale"
-      | "titleI18n"
-      | "coverKey"
-      | "defaultQuestionPoints"
-      | "defaultSectionIntermissionSeconds"
-      | "defaultAnswerRevealSeconds"
-      | "manualQuestionAdvance"
-      | "questions"
-      | "sections"
-    >,
-  ) {
+    game: SaveGameInput,
+    options: { baseRevision?: number | null; editorId?: string | null } = {},
+  ): Promise<SavedGame> {
     const questionsById = new Map(
       game.questions.map((question) => [question.id, question]),
     )
@@ -510,11 +522,11 @@ export const gameService = {
         })),
     }))
 
-    const { data, error } = await supabase.rpc("upsert_game_with_questions", {
-      p_game_id: game.id || null,
-      p_title: game.title,
-      p_questions: {
-        coverKey: game.coverKey,
+    const { data, error } = await supabase.rpc("save_game", {
+      p_game_id: game.id,
+      p_game: {
+        title: game.title,
+        coverKey: game.coverKey ?? null,
         primaryLocale: game.primaryLocale,
         titleI18n: denormalizeI18nMap(game.titleI18n),
         defaultQuestionPoints: game.defaultQuestionPoints,
@@ -524,6 +536,8 @@ export const gameService = {
         manualQuestionAdvance: game.manualQuestionAdvance,
         sections,
       },
+      p_base_revision: options.baseRevision ?? null,
+      p_editor_id: options.editorId ?? null,
     })
 
     if (error) {
@@ -533,21 +547,20 @@ export const gameService = {
           error.message,
         )
       }
+      if (
+        error.code === "PT409" ||
+        /changed in another window/i.test(error.message ?? "")
+      ) {
+        throw new UserFacingError(
+          "gameBuilderView.conflictError",
+          error.message,
+        )
+      }
       throw error
     }
-    const gameId = data as string
 
-    const { error: revealSettingsError } = await supabase.rpc(
-      "set_game_answer_reveal_settings",
-      {
-        p_game_id: gameId,
-        p_manual_question_advance: game.manualQuestionAdvance,
-        p_seconds: game.defaultAnswerRevealSeconds,
-      },
-    )
-
-    if (revealSettingsError) throw revealSettingsError
-    return gameId
+    const saved = data as { id: string; revision: number }
+    return { id: saved.id, revision: saved.revision }
   },
 
   async setGamePrimaryLocale(gameId: string, locale: AppLocale) {
@@ -693,7 +706,12 @@ export const gameService = {
       p_game_id: gameId,
     })
 
-    if (error) throw error
+    if (error) {
+      if (/not finished/i.test(error.message ?? "")) {
+        throw new UserFacingError("gameManageView.notReadyError", error.message)
+      }
+      throw error
+    }
     return data as StartSessionResult
   },
 

@@ -101,6 +101,7 @@ describe("deriveGameStatus", () => {
       title: "Friday Trivia",
       updatedAt: "2026-03-27T18:00:00.000Z",
       questionCount: 8,
+      isReady: true,
       activeSessionId: null,
       activeInviteCode: null,
       activePhase: null,
