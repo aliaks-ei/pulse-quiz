@@ -251,6 +251,25 @@ export const enManagementMessages = {
     cropShowsBeside: "On the big screen, this shape shows next to the answers.",
     cropConfirm: "Use picture",
     cropError: "We could not crop this picture. Try again.",
+    trimTitle: "Choose the part to show",
+    trimHint:
+      "Drag the handles to set where the clip starts and ends. Tap the strip to see a moment.",
+    trimNoPreview:
+      "This browser cannot play this video, so you cannot choose a part. You can upload the whole video if it is {limit} MB or smaller.",
+    trimStart: "Clip start",
+    trimEnd: "Clip end",
+    trimPlay: "Play clip",
+    trimPause: "Pause",
+    trimSize: "About {size} MB of {limit} MB",
+    trimTooLarge: "This clip is too large to upload. Make it shorter.",
+    trimWorking: "Cutting the video… {percent}%",
+    trimStop: "Stop",
+    trimConfirm: "Use clip",
+    trimUseWhole: "Upload whole video",
+    trimError:
+      "We could not cut this video. Try again or choose a different video.",
+    trimUnsupported:
+      "We cannot cut this video in this browser. Choose a shorter video file.",
     heicConvertError:
       "We could not read this HEIC photo. Save it as JPEG and try again.",
     storageWarning: "Your pictures use {used} MB of {limit} MB.",

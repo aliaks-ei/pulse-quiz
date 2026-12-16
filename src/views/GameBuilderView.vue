@@ -19,6 +19,7 @@ import { useI18n } from "vue-i18n"
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router"
 
 import ImageCropDialog from "@/components/gameBuilder/ImageCropDialog.vue"
+import VideoTrimDialog from "@/components/gameBuilder/VideoTrimDialog.vue"
 import QuestionTracker from "@/components/gameBuilder/QuestionTracker.vue"
 import QuestionMediaField from "@/components/gameBuilder/QuestionMediaField.vue"
 import PageShell from "@/components/layout/PageShell.vue"
@@ -312,21 +313,33 @@ function mediaBusy(questionId: string, field?: MediaField) {
         mediaPending.value.has(`${questionId}:revealMedia`)
 }
 
-const cropRequest = ref<{
+type MediaEditor = "crop" | "trim"
+const mediaEdit = ref<{
+  editor: MediaEditor
   file: File
   resolve: (file: File | null) => void
 } | null>(null)
 
-/** Asks the author to crop a picture; null means they cancelled. */
-function requestCrop(file: File) {
+function editorFor(file: File): MediaEditor | null {
+  if (isCroppableImage(file)) return "crop"
+  if (detectMediaKind(file) === "video") return "trim"
+  return null
+}
+
+/** Asks the author to crop or cut the file; null means they cancelled. */
+function requestEdit(editor: MediaEditor, file: File) {
   return new Promise<File | null>((resolve) => {
-    cropRequest.value = { file, resolve }
+    mediaEdit.value = { editor, file, resolve }
   })
 }
 
-function finishCrop(file: File | null) {
-  cropRequest.value?.resolve(file)
-  cropRequest.value = null
+function finishEdit(file: File | null) {
+  mediaEdit.value?.resolve(file)
+  mediaEdit.value = null
+}
+
+function fileFor(editor: MediaEditor) {
+  return mediaEdit.value?.editor === editor ? mediaEdit.value.file : null
 }
 
 async function replaceMedia(
@@ -347,13 +360,14 @@ async function replaceMedia(
     // Browsers other than Safari cannot show HEIC, so iPhone photos are
     // stored as JPEG.
     file = isHeicFile(picked) ? await convertHeicToJpeg(picked) : picked
-    if (isCroppableImage(file)) {
-      const cropped = await requestCrop(file)
-      if (!cropped) {
+    const editor = editorFor(file)
+    if (editor) {
+      const edited = await requestEdit(editor, file)
+      if (!edited) {
         mediaPending.value.delete(key)
         return
       }
-      file = cropped
+      file = edited
     }
     validateQuestionMediaFile(file)
   } catch (error) {
@@ -1540,9 +1554,14 @@ function updateQuestionPoints(event: Event) {
     />
 
     <ImageCropDialog
-      :file="cropRequest?.file ?? null"
-      @done="finishCrop"
-      @cancel="finishCrop(null)"
+      :file="fileFor('crop')"
+      @done="finishEdit"
+      @cancel="finishEdit(null)"
+    />
+    <VideoTrimDialog
+      :file="fileFor('trim')"
+      @done="finishEdit"
+      @cancel="finishEdit(null)"
     />
   </PageShell>
 </template>

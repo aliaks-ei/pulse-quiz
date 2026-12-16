@@ -38,7 +38,7 @@ import {
   DEFAULT_SECTION_INTERMISSION_SECONDS,
 } from "@/types/domain"
 
-const MAX_QUESTION_MEDIA_BYTES = 25 * 1024 * 1024
+export const MAX_QUESTION_MEDIA_BYTES = 25 * 1024 * 1024
 const ALLOWED_MEDIA_TYPE_PREFIXES = ["image/", "audio/", "video/"] as const
 
 export type UploadedAvatarAsset = {
