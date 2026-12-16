@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from "node:url"
 
 import vue from "@vitejs/plugin-vue"
-import { defineConfig } from "vitest/config"
+import { configDefaults, defineConfig } from "vitest/config"
 import { visualizer } from "rollup-plugin-visualizer"
 
 const shouldAnalyze = process.env.ANALYZE === "true"
@@ -84,6 +84,8 @@ export default defineConfig(({ mode }) => ({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // The API Worker runs its own suite inside workerd (workers/api).
+    exclude: [...configDefaults.exclude, "workers/api/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],

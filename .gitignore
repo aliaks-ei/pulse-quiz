@@ -6,3 +6,5 @@ dist
 .idea
 .vscode
 coverage
+migration-data/
+workers/*/.wrangler/

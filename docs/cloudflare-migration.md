@@ -1,0 +1,226 @@
+# Move from Supabase to Cloudflare
+
+## Context
+
+On 2026-12-16 a live game (host plus 6 players) stopped at question 4. Supabase
+Free runs on Nano compute, which has too little memory, and every heartbeat and
+answer locked the same `live_sessions` row. The app is for family games:
+several over the holidays, then only now and then. A fixed monthly fee for
+months with no games is not acceptable, and Supabase Free pauses a project
+after 7 days of low activity.
+
+Goal: run the whole app on the Cloudflare Workers Free plan. It costs $0 when
+idle and does not pause. Keep every host account, quiz, media file and past
+game.
+
+Decisions made on 2026-12-16:
+
+- One Worker serves the Vue app, the API and the game WebSockets from one
+  origin. The old Netlify URL redirects to it.
+- Sign-in: Google and guest. Email codes are removed.
+- Guest accounts are kept as history only. Guests get a new identity on their
+  next visit.
+- New libraries: Better Auth (auth) and Hono (Worker router). App data uses
+  plain SQL on D1.
+
+## What we move (production, 2026-12-16)
+
+| Data             | Amount                                                                              | Where it goes                                           |
+| ---------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Host accounts    | 5, all Gmail. 4 have a Google identity, 1 uses email codes only (3 quizzes)         | D1 `user` + `account`, same ids                         |
+| Guest accounts   | 12, own no quizzes                                                                  | D1 `user` with `isAnonymous = 1`, same ids, no sessions |
+| Quizzes          | 14 games, 18 sections, 184 questions, 732 options, game versions                    | D1, same ids                                            |
+| Media            | 326 `media_assets` rows, about 596 MB, all in R2 bucket `pulse-quiz-question-media` | Stays in R2, same keys                                  |
+| Avatar presets   | 6 files, 117 kB in Supabase Storage bucket `avatar-presets`                         | App static assets                                       |
+| Past games       | 17 sessions, 27 players, 53 answers, 17 results                                     | D1, same ids                                            |
+| Plans and quotas | `private.*` catalogs, plan assignments, usage counters                              | D1                                                      |
+
+The 100 objects in the Supabase `question-media` bucket are old copies of
+files that are already in R2. They are not moved.
+
+## How accounts are kept
+
+1. Every `auth.users` row is copied to the Better Auth `user` table with the
+   **same UUID**. All references (`games.owner_id`, `media_assets.owner_id`,
+   `session_players.auth_user_id`, plan assignments, usage counters) stay
+   valid with no remapping.
+2. Each Google identity becomes an `account` row: `providerId = 'google'` and
+   `accountId` = the Google `sub` from `auth.identities.provider_id`. A Google
+   sign-in on the new app then finds the same user.
+3. The email-only account signs in with Google once. Better Auth links it to
+   the existing user by its verified Gmail address
+   (`account.accountLinking.trustedProviders: ['google']`), so it keeps the
+   same id and its 3 quizzes.
+4. Guests are imported with a placeholder email
+   (`anon-<id>@anonymous.invalid`). They exist only so that past games keep
+   their players.
+5. Everyone signs in once after the switch, because Supabase sessions cannot
+   move to a new domain.
+6. New users get UUID ids (`advanced.database.generateId`), so old and new
+   ids have the same format.
+
+## Target architecture
+
+`workers/api` is one Worker. It follows the `workers/media-reaper` layout: its
+own `package.json` and `wrangler.toml`.
+
+- **Static assets:** the Vite `dist/`, with SPA fallback. Only `/api/*` runs
+  the Worker first. Security headers move from `netlify.toml` to `_headers`.
+- **Hono router** at `/api/*`:
+  - `/api/auth/*` goes to Better Auth: D1 binding, the Google provider, the
+    anonymous plugin with `disableDeleteAnonymousUser: true` (this matches the
+    current behavior), and the captcha plugin with `cloudflare-turnstile` on
+    `/sign-in/anonymous`.
+  - Library routes replace the library RPCs: `save_game`,
+    `list_owned_games_with_status`, `get_owned_game_status`,
+    `move_game_to_trash`, `restore_game_from_trash`,
+    `set_game_primary_locale`, `list_past_sessions`, `get_my_entitlements`,
+    `schedule_media_deletion`.
+  - Media routes replace the Edge Functions `media-url`,
+    `upload-question-media` and `upload-avatar`. They reuse their logic
+    (aws4fetch presigning, `mediaSignature.ts`, `requestBody.ts`).
+    `translate-quiz` moves as is and keeps OpenAI.
+  - Every route checks ownership itself. This replaces RLS.
+- **`LiveSession` Durable Object**, one per session (`idFromName(sessionId)`):
+  - It holds the live state in its own SQLite: phase, players, answers and
+    scores.
+  - Players connect with the WebSocket Hibernation API. An open socket means
+    the player is present, so `update_session_presence` and the heartbeat
+    timer go away.
+  - Alarms run the phase timers.
+  - It replaces `create_live_session`, `join_or_resume_session`,
+    `get_session_snapshot`, `submit_answer`, `host_advance_session_phase`,
+    `pause_session_flow`, `resume_session_flow`, `cancel_session`,
+    `start_gameplay` and `get_invite_session_summary`.
+  - At each question end and at game end, it writes `live_sessions`,
+    `session_players`, `answer_submissions` and `session_results` to D1. D1
+    keeps the history and the invite-code lookup.
+  - The Worker checks the session cookie, then forwards the request to the
+    object with the user id.
+- **Shared game rules:** move phase transitions, scoring and snapshot building
+  into one module. Both the Durable Object and `src/mocks/engine.ts` import
+  it, so mock mode and production run the same rules.
+- **Cron Triggers** replace pg_cron:
+  - The anonymous-player expiry.
+  - The retention jobs, which stay **report-only**.
+  - The media reaper, which reads D1 instead of Supabase.
+- **D1 schema:** hand-written SQL migrations in `workers/api/migrations`,
+  applied with `wrangler d1 migrations apply`.
+  - uuid and timestamptz become `TEXT` (UUID strings and ISO 8601 UTC).
+  - jsonb becomes `TEXT` with JSON.
+  - boolean becomes `INTEGER` 0/1.
+  - Enums become `TEXT` with a `CHECK`.
+  - Foreign keys and the unique and partial indexes are kept.
+- **Free-plan limits to respect:**
+  - Workers: 100k requests/day and 10 ms CPU per request.
+  - D1: 100k rows written/day.
+  - Durable Objects: 100k requests/day. Incoming WebSocket messages count 20:1.
+  - `save_game` must write only the rows that changed (upsert with a
+    `WHERE` on changed columns). An autosave that rewrites every option would
+    use the D1 write limit quickly.
+
+## Frontend changes
+
+- `src/services/supabase.ts` is replaced by `src/services/api.ts`: a fetch
+  wrapper that returns the same error codes, so `UserFacingError` and i18n
+  keep working.
+- `src/services/gameService.ts` keeps its public methods. Only their bodies
+  change.
+- `src/services/realtime.ts` becomes a WebSocket client that feeds the same
+  handlers in `src/stores/session.ts`. Remove the heartbeat timer and the
+  `withBackoff` snapshot retries.
+- `src/stores/auth.ts` uses the Better Auth client (`createAuthClient` with
+  `anonymousClient`). Remove `signInWithMagicLink` and `verifyEmailCode`, and
+  the email-code screens and copy. `src/lib/authBootstrap.ts` keeps its
+  contract with a new client type.
+- Update `src/lib/mediaUrl.ts`: remove the legacy Supabase fallback.
+- `src/components/avatars/avatarPresets.ts` uses static URLs.
+- Mock mode: the Vite alias swaps the new API, auth and socket clients for
+  mocks backed by `src/mocks/engine.ts`, in place of
+  `src/mocks/supabaseClient.ts`.
+- Remove `@supabase/supabase-js`. Update `.env.example`, `README.md`,
+  `AGENTS.md` and the CI workflows. `db.yml` becomes Worker tests on D1.
+
+## Data copy
+
+1. `scripts/export-supabase.ts`:
+   - Reads every needed table in `public`, `private` and `auth` (users and
+     identities) through a direct Postgres connection.
+   - Writes one JSON file per table to `migration-data/`, which is gitignored
+     and never committed.
+   - Records the row count and a hash for each table.
+2. `scripts/import-d1.ts`:
+   - Converts the JSON files to SQL inserts in foreign-key order and runs them
+     with `wrangler d1 execute --file`.
+   - Builds the Better Auth `user` and `account` rows as described in "How
+     accounts are kept".
+3. `scripts/verify-d1.ts`:
+   - Exports D1 again and compares the row count and row hashes of each table
+     with the export.
+   - Sends a HEAD request to R2 for every `media_assets.object_path`.
+   - Any difference fails the run.
+
+Rehearse the copy into a `pulse-quiz-staging` D1 database before the real
+copy.
+
+## Phases
+
+0. **Setup.**
+   - You: on the Google OAuth client, add the redirect URI
+     `https://<app>/api/auth/callback/google` (the same client ID and secret
+     as Supabase uses). Add the new hostname to the Turnstile widget.
+   - Me: create the D1 databases and the Worker skeleton (Hono, assets, D1,
+     R2, the Durable Object binding and the crons). Set the secrets
+     (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+     `TURNSTILE_SECRET`, `OPENAI_API_KEY`, R2 keys) with
+     `wrangler secret put`.
+1. **D1 schema and data copy.** Write the schema, the export, import and
+   verify scripts, and rehearse into staging.
+2. **Auth.** Better Auth setup, the account import, and the new frontend auth
+   store.
+3. **Library API.** Quizzes, autosave, trash, plans and quotas, past games,
+   media, avatars, translation, crons.
+4. **Live games.** The `LiveSession` Durable Object, the shared rules module,
+   and the WebSocket client.
+5. **Frontend switch and mock mode.** Docs and CI.
+6. **Staging rehearsal.** Copy production data to staging again. Each host
+   signs in with Google and checks their quiz list. Play one full game on 3 or
+   more devices, including a reload in the middle of the game and a pause and
+   resume.
+7. **Cutover.** Choose a time when no game is running:
+   1. Deploy a Netlify build that shows a maintenance notice.
+   2. Export, import and verify.
+   3. Deploy the Worker.
+   4. Run a smoke test.
+   5. Change `netlify.toml` to a 301 redirect for `/*` to the new URL.
+
+   For the rollback, deploy the old Netlify build again. Supabase is still
+   intact, but data written on Cloudflare after the switch would need a
+   manual copy back.
+
+8. **Decommission after 30 days.**
+   - Download a final `pg_dump` and keep it outside the repo.
+   - Leave the Supabase project paused. Do not delete it until the Cloudflare
+     app has run a few games.
+   - Remove `supabase/` and the Edge Functions from the repo.
+
+Phases 2, 3 and 4 depend on phase 1. They all add routes to the same Worker
+entry, so do them one after another, or each in its own branch with a fixed
+router file layout.
+
+## Verification
+
+- Every phase: run `npm run type-check`, `npm run lint`, `npm run format`,
+  `npm run test` and `npm run build`. Also run the Worker tests with
+  `@cloudflare/vitest-plugin`. These replace the SQL invariants in
+  `supabase/tests`: ownership checks, answer integrity, scoring and phase
+  timing.
+- Data: `scripts/verify-d1.ts` must report no differences, and all R2 keys
+  must be present.
+- Accounts: on staging, each of the 5 host accounts signs in with Google and
+  sees the same number of quizzes as in Supabase (3, 1, 1, 6, 3). Media in
+  each quiz loads.
+- Game: a full game on 3 or more devices on staging, then the first family
+  game on production.
+- Mock mode: `npm run dev:mock` plays a full game with the shared rules
+  module.
