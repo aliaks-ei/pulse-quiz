@@ -18,6 +18,7 @@ import {
 import { useI18n } from "vue-i18n"
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router"
 
+import ImageCropDialog from "@/components/gameBuilder/ImageCropDialog.vue"
 import QuestionTracker from "@/components/gameBuilder/QuestionTracker.vue"
 import QuestionMediaField from "@/components/gameBuilder/QuestionMediaField.vue"
 import PageShell from "@/components/layout/PageShell.vue"
@@ -31,6 +32,7 @@ import StepProgress from "@/components/ui/StepProgress.vue"
 import Textarea from "@/components/ui/Textarea.vue"
 import { useMediaSource } from "@/composables/useMediaSource"
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heicImage"
+import { isCroppableImage } from "@/lib/imageCrop"
 import { detectMediaKind } from "@/lib/mediaKind"
 import { readMediaDimensions } from "@/lib/mediaDimensions"
 import {
@@ -310,6 +312,23 @@ function mediaBusy(questionId: string, field?: MediaField) {
         mediaPending.value.has(`${questionId}:revealMedia`)
 }
 
+const cropRequest = ref<{
+  file: File
+  resolve: (file: File | null) => void
+} | null>(null)
+
+/** Asks the author to crop a picture; null means they cancelled. */
+function requestCrop(file: File) {
+  return new Promise<File | null>((resolve) => {
+    cropRequest.value = { file, resolve }
+  })
+}
+
+function finishCrop(file: File | null) {
+  cropRequest.value?.resolve(file)
+  cropRequest.value = null
+}
+
 async function replaceMedia(
   questionId: string,
   field: MediaField,
@@ -328,6 +347,14 @@ async function replaceMedia(
     // Browsers other than Safari cannot show HEIC, so iPhone photos are
     // stored as JPEG.
     file = isHeicFile(picked) ? await convertHeicToJpeg(picked) : picked
+    if (isCroppableImage(file)) {
+      const cropped = await requestCrop(file)
+      if (!cropped) {
+        mediaPending.value.delete(key)
+        return
+      }
+      file = cropped
+    }
     validateQuestionMediaFile(file)
   } catch (error) {
     mediaError.value = {
@@ -1510,6 +1537,12 @@ function updateQuestionPoints(event: Event) {
       confirm-tone="danger"
       @cancel="answerLeave(false)"
       @confirm="answerLeave(true)"
+    />
+
+    <ImageCropDialog
+      :file="cropRequest?.file ?? null"
+      @done="finishCrop"
+      @cancel="finishCrop(null)"
     />
   </PageShell>
 </template>

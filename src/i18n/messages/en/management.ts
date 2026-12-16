@@ -237,6 +237,20 @@ export const enManagementMessages = {
       "Your quiz saves by itself while you write. When it is finished, you can start a game or try it yourself first.",
     loadError: "We could not open this quiz. Try again.",
     uploadError: "We could not upload the picture. Try a different one.",
+    cropTitle: "Fit the picture",
+    cropHint:
+      "Drag to move the picture. Pinch, scroll or use the slider to zoom.",
+    cropArea:
+      "Crop area. Use the arrow keys to move the picture and + or - to zoom.",
+    cropZoom: "Zoom",
+    cropZoomIn: "Zoom in",
+    cropZoomOut: "Zoom out",
+    cropShape: "Shape",
+    cropOriginal: "Original",
+    cropShowsAbove: "On the big screen, this shape shows above the answers.",
+    cropShowsBeside: "On the big screen, this shape shows next to the answers.",
+    cropConfirm: "Use picture",
+    cropError: "We could not crop this picture. Try again.",
     heicConvertError:
       "We could not read this HEIC photo. Save it as JPEG and try again.",
     storageWarning: "Your pictures use {used} MB of {limit} MB.",

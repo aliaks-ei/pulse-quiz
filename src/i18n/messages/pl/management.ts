@@ -239,6 +239,20 @@ export const plManagementMessages = {
       "Quiz zapisuje się sam, gdy piszesz. Gdy będzie gotowy, możesz rozpocząć grę albo najpierw wypróbować go samodzielnie.",
     loadError: "Nie udało się otworzyć tego quizu. Spróbuj ponownie.",
     uploadError: "Nie udało się wysłać obrazka. Spróbuj innego.",
+    cropTitle: "Dopasuj obrazek",
+    cropHint:
+      "Przeciągnij, aby przesunąć obrazek. Uszczypnij, przewiń lub użyj suwaka, aby powiększyć.",
+    cropArea:
+      "Obszar kadrowania. Strzałki przesuwają obrazek, + i - zmieniają powiększenie.",
+    cropZoom: "Powiększenie",
+    cropZoomIn: "Powiększ",
+    cropZoomOut: "Pomniejsz",
+    cropShape: "Kształt",
+    cropOriginal: "Oryginał",
+    cropShowsAbove: "Na dużym ekranie ten kształt jest nad odpowiedziami.",
+    cropShowsBeside: "Na dużym ekranie ten kształt jest obok odpowiedzi.",
+    cropConfirm: "Użyj obrazka",
+    cropError: "Nie udało się przyciąć obrazka. Spróbuj ponownie.",
     heicConvertError:
       "Nie udało się odczytać zdjęcia HEIC. Zapisz je jako JPEG i spróbuj ponownie.",
     storageWarning: "Twoje obrazki zajmują {used} MB z {limit} MB.",
