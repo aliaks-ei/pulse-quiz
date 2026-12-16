@@ -6,6 +6,8 @@ interface Env {
   GOOGLE_CLIENT_ID: string
   GOOGLE_CLIENT_SECRET: string
   TURNSTILE_SECRET_KEY: string
+  R2_ACCESS_KEY_ID?: string
+  R2_SECRET_ACCESS_KEY?: string
 }
 
 declare namespace Cloudflare {
@@ -14,5 +16,7 @@ declare namespace Cloudflare {
     GOOGLE_CLIENT_ID: string
     GOOGLE_CLIENT_SECRET: string
     TURNSTILE_SECRET_KEY: string
+    R2_ACCESS_KEY_ID?: string
+    R2_SECRET_ACCESS_KEY?: string
   }
 }

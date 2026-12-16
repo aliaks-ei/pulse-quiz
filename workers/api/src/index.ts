@@ -1,8 +1,10 @@
 import { Hono } from "hono"
 
 import { getAuth } from "./auth"
+import { runNightly } from "./crons"
 import { handleError } from "./http"
 import { library } from "./library/routes"
+import { media } from "./media/routes"
 import type { AppEnv } from "./session"
 
 export { LiveSession } from "./liveSession"
@@ -18,6 +20,12 @@ app.get("/health", async (c) => {
 
 app.on(["GET", "POST"], "/auth/*", (c) => getAuth(c.env).handler(c.req.raw))
 
+app.route("/", media)
 app.route("/", library)
 
-export default { fetch: app.fetch } satisfies ExportedHandler<Env>
+export default {
+  fetch: app.fetch,
+  async scheduled(_controller, env) {
+    await runNightly(env)
+  },
+} satisfies ExportedHandler<Env>

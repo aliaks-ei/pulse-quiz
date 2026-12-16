@@ -16,6 +16,8 @@ export default defineConfig(async () => {
             GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
             GOOGLE_CLIENT_SECRET: "test-client-secret",
             TURNSTILE_SECRET_KEY: "test-turnstile-secret",
+            R2_ACCESS_KEY_ID: "test-r2-access-key",
+            R2_SECRET_ACCESS_KEY: "test-r2-secret-key",
           },
         },
       }),

@@ -79,7 +79,8 @@ own `package.json` and `wrangler.toml`.
   - Media routes replace the Edge Functions `media-url`,
     `upload-question-media` and `upload-avatar`. They reuse their logic
     (aws4fetch presigning, `mediaSignature.ts`, `requestBody.ts`).
-    `translate-quiz` moves as is and keeps OpenAI.
+    `translate-quiz` does not move: the app no longer offers translation.
+    Translations already stored in quizzes are kept.
   - Every route checks ownership itself. This replaces RLS.
 - **`LiveSession` Durable Object**, one per session (`idFromName(sessionId)`):
   - It holds the live state in its own SQLite: phase, players, answers and
@@ -172,7 +173,7 @@ copy.
    - Me: create the D1 databases and the Worker skeleton (Hono, assets, D1,
      R2, the Durable Object binding and the crons). Set the secrets
      (`BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-     `TURNSTILE_SECRET`, `OPENAI_API_KEY`, R2 keys) with
+     `TURNSTILE_SECRET`, R2 keys) with
      `wrangler secret put`.
 1. **D1 schema and data copy.** Write the schema, the export, import and
    verify scripts, and rehearse into staging.
@@ -193,7 +194,20 @@ copy.
      Autosave writes only the rows that changed, in one D1 batch, because the
      free plan allows 100k row writes a day. On staging each route uses 1 to
      3 ms of CPU, against the 10 ms limit.
-   - 3b: media URLs and uploads, avatars, translation, crons.
+   - 3b (done): `src/media/routes.ts` signs R2 URLs (2 hours) and takes
+     uploads as the raw file body, streamed to R2, with the quota check and
+     the reservation in one statement. Avatars go to `avatars/<id>.webp` in
+     the same bucket, with `bucket_id = 'player-avatars'` on their rows.
+     `src/crons.ts` runs the four retention jobs and the media reaper at
+     03:10 UTC.
+   - The retention jobs only report until `RETENTION_MODE` in
+     `wrangler.toml` is `"settings"`. Read a cycle of `retention_runs` first.
+     After that they obey `retention_settings.is_armed`. In production,
+     `expire_anonymous_users`, `mark_detached_media` and `purge_trashed_games`
+     are armed. `MEDIA_REAPER` is `"off"` on staging, because staging shares
+     the production bucket. Remove the old `pulse-quiz-media-reaper` Worker
+     in phase 8.
+   - Secrets: `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` sign media URLs.
 4. **Live games.** The `LiveSession` Durable Object, the shared rules module,
    and the WebSocket client.
 5. **Frontend switch and mock mode.** Docs and CI.

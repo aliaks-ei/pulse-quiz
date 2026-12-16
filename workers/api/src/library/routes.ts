@@ -19,7 +19,15 @@ import { saveGame, type SaveGameRequest } from "./save"
 // the app made; every one checks ownership itself, in place of RLS.
 export const library = new Hono<AppEnv>()
 
-library.use(requireUser, requireHost)
+for (const path of [
+  "/games",
+  "/games/*",
+  "/past-sessions",
+  "/me/*",
+  "/media/schedule-deletion",
+]) {
+  library.use(path, requireUser, requireHost)
+}
 
 library.get("/games", async (c) =>
   c.json(await loadGames(c.env.DB, c.get("user").id)),

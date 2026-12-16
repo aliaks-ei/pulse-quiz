@@ -12,6 +12,20 @@ preview_urls = false
 # The public origin: Better Auth builds the Google redirect URI from it.
 [vars]
 BETTER_AUTH_URL = "https://pulse-quiz.aliaks-ei.workers.dev"
+# Media URLs are signed for this account's R2 endpoint and this bucket.
+QUESTION_MEDIA_BUCKET = "pulse-quiz-question-media"
+R2_ACCOUNT_ID = "c3dea21134295d105170f3662db71985"
+# "report" runs every retention job as a dry run and only records what it
+# would delete. Switch to "settings" (obey retention_settings.is_armed) only
+# after reading a cycle of retention_runs written by this Worker: the
+# deletions cannot be undone. See AGENTS.md.
+RETENTION_MODE = "report"
+# Deletes the R2 objects of assets marked scheduled_for_deletion.
+MEDIA_REAPER = "on"
+
+# Retention jobs, then the media reaper.
+[triggers]
+crons = ["10 3 * * *"]
 
 [assets]
 directory = "../../dist"
@@ -44,6 +58,15 @@ name = "pulse-quiz-staging"
 
 [env.staging.vars]
 BETTER_AUTH_URL = "https://pulse-quiz-staging.aliaks-ei.workers.dev"
+QUESTION_MEDIA_BUCKET = "pulse-quiz-question-media"
+R2_ACCOUNT_ID = "c3dea21134295d105170f3662db71985"
+RETENTION_MODE = "report"
+# Never "on": the bucket is production's, and staging's copy of the rows
+# drifts from production as tests edit it.
+MEDIA_REAPER = "off"
+
+[env.staging.triggers]
+crons = ["10 3 * * *"]
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -62,5 +85,5 @@ class_name = "LiveSession"
 # Secrets, set with `npx wrangler secret put <NAME> [--env staging]` from this
 # directory, never in a tracked file (also declared in src/secrets.d.ts):
 # BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID,
-# GOOGLE_CLIENT_SECRET, TURNSTILE_SECRET_KEY, OPENAI_API_KEY, R2_ACCOUNT_ID,
-# R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
+# GOOGLE_CLIENT_SECRET, TURNSTILE_SECRET_KEY, R2_ACCESS_KEY_ID,
+# R2_SECRET_ACCESS_KEY.
