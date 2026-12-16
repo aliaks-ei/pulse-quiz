@@ -5,6 +5,13 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 account_id = "c3dea21134295d105170f3662db71985"
+workers_dev = true
+# Per-version preview URLs would serve old builds against the live database.
+preview_urls = false
+
+# The public origin: Better Auth builds the Google redirect URI from it.
+[vars]
+BETTER_AUTH_URL = "https://pulse-quiz.aliaks-ei.workers.dev"
 
 [assets]
 directory = "../../dist"
@@ -35,6 +42,9 @@ new_sqlite_classes = ["LiveSession"]
 [env.staging]
 name = "pulse-quiz-staging"
 
+[env.staging.vars]
+BETTER_AUTH_URL = "https://pulse-quiz-staging.aliaks-ei.workers.dev"
+
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "pulse-quiz-staging"
@@ -50,6 +60,7 @@ name = "LIVE_SESSION"
 class_name = "LiveSession"
 
 # Secrets, set with `npx wrangler secret put <NAME> [--env staging]` from this
-# directory, never in a tracked file: BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID,
+# directory, never in a tracked file (also declared in src/secrets.d.ts):
+# BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID,
 # GOOGLE_CLIENT_SECRET, TURNSTILE_SECRET_KEY, OPENAI_API_KEY, R2_ACCOUNT_ID,
 # R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.

@@ -11,7 +11,12 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# The SPA fallback stays in public/_redirects, so there is one rule and not two.
+# The SPA fallback. It lives here and not in public/_redirects: that file
+# would also land in dist/, and Cloudflare Workers refuses this rule there.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
 
 [[headers]]
   for = "/*"

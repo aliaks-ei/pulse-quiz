@@ -8,7 +8,16 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.toml" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        miniflare: {
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            BETTER_AUTH_URL: "https://quiz.test",
+            BETTER_AUTH_SECRET: "test-secret-at-least-32-characters-long",
+            GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+            GOOGLE_CLIENT_SECRET: "test-client-secret",
+            TURNSTILE_SECRET_KEY: "test-turnstile-secret",
+          },
+        },
       }),
     ],
     test: {

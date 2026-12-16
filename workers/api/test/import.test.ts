@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   ALL_TARGETS,
-  buildImportStatements,
   diffTable,
   expectedRows,
   isClean,
@@ -12,20 +11,10 @@ import {
   tableHash,
 } from "../../../scripts/d1-transfer"
 import { fixtureExport, fixtureIds } from "../../../scripts/d1-transfer.fixture"
+import { importFixture } from "./seed"
 
 // The data copy run against a real D1 built from migrations/: every exported
 // row lands, reads back unchanged, and keeps its foreign keys.
-
-// Tests share one database, so every copy starts with the reset deletes.
-// Statements run one by one, each in its own transaction: a remote
-// `wrangler d1 execute --file` checks foreign keys per statement, even the
-// DEFERRABLE ones, which a batch would let slide to its end.
-async function importFixture() {
-  const statements = buildImportStatements(expectedRows(fixtureExport()), {
-    reset: true,
-  })
-  for (const statement of statements) await env.DB.prepare(statement).run()
-}
 
 describe("data copy into D1", () => {
   it("loads every table and reads back the exported rows", async () => {

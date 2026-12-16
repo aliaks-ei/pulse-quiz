@@ -176,10 +176,24 @@ copy.
      `wrangler secret put`.
 1. **D1 schema and data copy.** Write the schema, the export, import and
    verify scripts, and rehearse into staging.
-2. **Auth.** Better Auth setup, the account import, and the new frontend auth
-   store.
-3. **Library API.** Quizzes, autosave, trash, plans and quotas, past games,
-   media, avatars, translation, crons.
+2. **Auth.** Better Auth on the Worker (`workers/api/src/auth.ts`), tested
+   against D1 with the imported users: a Google sign-in finds each account by
+   its Google subject, the email-only account links by its Gmail, and a guest
+   who signs in keeps the old guest user. The frontend auth store moves in
+   phase 5 with the other services, because the app cannot run half on
+   Supabase and half on the Worker. Staging runs at
+   `https://pulse-quiz-staging.aliaks-ei.workers.dev`.
+3. **Library API.**
+   - 3a (done): `workers/api/src/library/` serves the quiz list and status,
+     loading a quiz, autosave, trash and restore, the primary language, past
+     games, the plan and storage use, and media scheduled for deletion. Each
+     route returns the row shape of the RPC or view it replaces, and checks
+     ownership itself in place of RLS. Errors are
+     `{ error: { code, message } }`; `quiz_changed` replaces `PT409`.
+     Autosave writes only the rows that changed, in one D1 batch, because the
+     free plan allows 100k row writes a day. On staging each route uses 1 to
+     3 ms of CPU, against the 10 ms limit.
+   - 3b: media URLs and uploads, avatars, translation, crons.
 4. **Live games.** The `LiveSession` Durable Object, the shared rules module,
    and the WebSocket client.
 5. **Frontend switch and mock mode.** Docs and CI.

@@ -9,10 +9,12 @@
 --   * booleans are INTEGER 0/1; JSON is TEXT checked with json_valid().
 --   * Postgres enums and ANY(ARRAY[...]) checks become CHECK (... IN (...)).
 --
--- D1 always enforces foreign keys. The copy imports with
--- `PRAGMA defer_foreign_keys = ON`, and the cycles that Postgres resolved with
+-- D1 always enforces foreign keys. The cycles that Postgres resolved with
 -- DEFERRABLE constraints (questions <-> question_options,
--- live_sessions <-> session_players) are DEFERRABLE INITIALLY DEFERRED here.
+-- live_sessions <-> session_players) are DEFERRABLE INITIALLY DEFERRED here,
+-- which holds inside one db.batch(). `wrangler d1 execute --file` checks each
+-- statement on its own, so the copy inserts the cycle columns as NULL and
+-- sets them after every row is in.
 -- SQLite cannot defer UNIQUE constraints, so writers that reorder positions
 -- must move rows through free positions instead of swapping in one statement.
 
