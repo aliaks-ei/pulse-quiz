@@ -10,6 +10,7 @@ import SessionTimer from "@/components/play/SessionTimer.vue"
 import { useMediaSource } from "@/composables/useMediaSource"
 import { localizedText } from "@/i18n"
 import { defaultAppLocale, type AppLocale } from "@/i18n/locale"
+import { LANDSCAPE_MIN_RATIO } from "@/lib/mediaDimensions"
 import { cn } from "@/lib/utils"
 import { useSessionStore } from "@/stores/session"
 import type {
@@ -21,9 +22,6 @@ import type {
 
 type MediaLayout = "stack" | "split" | "text"
 
-// A picture at least this much wider than tall goes above the answers on the
-// host screen; a narrower one goes beside them at full height.
-const LANDSCAPE_MIN_RATIO = 1.2
 // Longer answers need two columns, not one row of four.
 const ROW_ANSWER_MAX_CHARS = 28
 // Until a picture without stored dimensions loads, plan for a 16:9 one.

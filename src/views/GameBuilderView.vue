@@ -18,6 +18,8 @@ import {
 import { useI18n } from "vue-i18n"
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router"
 
+import ImageCropDialog from "@/components/gameBuilder/ImageCropDialog.vue"
+import VideoTrimDialog from "@/components/gameBuilder/VideoTrimDialog.vue"
 import QuestionTracker from "@/components/gameBuilder/QuestionTracker.vue"
 import QuestionMediaField from "@/components/gameBuilder/QuestionMediaField.vue"
 import PageShell from "@/components/layout/PageShell.vue"
@@ -31,6 +33,7 @@ import StepProgress from "@/components/ui/StepProgress.vue"
 import Textarea from "@/components/ui/Textarea.vue"
 import { useMediaSource } from "@/composables/useMediaSource"
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heicImage"
+import { isCroppableImage } from "@/lib/imageCrop"
 import { detectMediaKind } from "@/lib/mediaKind"
 import { readMediaDimensions } from "@/lib/mediaDimensions"
 import {
@@ -310,6 +313,35 @@ function mediaBusy(questionId: string, field?: MediaField) {
         mediaPending.value.has(`${questionId}:revealMedia`)
 }
 
+type MediaEditor = "crop" | "trim"
+const mediaEdit = ref<{
+  editor: MediaEditor
+  file: File
+  resolve: (file: File | null) => void
+} | null>(null)
+
+function editorFor(file: File): MediaEditor | null {
+  if (isCroppableImage(file)) return "crop"
+  if (detectMediaKind(file) === "video") return "trim"
+  return null
+}
+
+/** Asks the author to crop or cut the file; null means they cancelled. */
+function requestEdit(editor: MediaEditor, file: File) {
+  return new Promise<File | null>((resolve) => {
+    mediaEdit.value = { editor, file, resolve }
+  })
+}
+
+function finishEdit(file: File | null) {
+  mediaEdit.value?.resolve(file)
+  mediaEdit.value = null
+}
+
+function fileFor(editor: MediaEditor) {
+  return mediaEdit.value?.editor === editor ? mediaEdit.value.file : null
+}
+
 async function replaceMedia(
   questionId: string,
   field: MediaField,
@@ -328,6 +360,15 @@ async function replaceMedia(
     // Browsers other than Safari cannot show HEIC, so iPhone photos are
     // stored as JPEG.
     file = isHeicFile(picked) ? await convertHeicToJpeg(picked) : picked
+    const editor = editorFor(file)
+    if (editor) {
+      const edited = await requestEdit(editor, file)
+      if (!edited) {
+        mediaPending.value.delete(key)
+        return
+      }
+      file = edited
+    }
     validateQuestionMediaFile(file)
   } catch (error) {
     mediaError.value = {
@@ -1510,6 +1551,17 @@ function updateQuestionPoints(event: Event) {
       confirm-tone="danger"
       @cancel="answerLeave(false)"
       @confirm="answerLeave(true)"
+    />
+
+    <ImageCropDialog
+      :file="fileFor('crop')"
+      @done="finishEdit"
+      @cancel="finishEdit(null)"
+    />
+    <VideoTrimDialog
+      :file="fileFor('trim')"
+      @done="finishEdit"
+      @cancel="finishEdit(null)"
     />
   </PageShell>
 </template>

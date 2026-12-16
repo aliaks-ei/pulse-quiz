@@ -239,6 +239,39 @@ export const plManagementMessages = {
       "Quiz zapisuje się sam, gdy piszesz. Gdy będzie gotowy, możesz rozpocząć grę albo najpierw wypróbować go samodzielnie.",
     loadError: "Nie udało się otworzyć tego quizu. Spróbuj ponownie.",
     uploadError: "Nie udało się wysłać obrazka. Spróbuj innego.",
+    cropTitle: "Dopasuj obrazek",
+    cropHint:
+      "Przeciągnij, aby przesunąć obrazek. Uszczypnij, przewiń lub użyj suwaka, aby powiększyć.",
+    cropArea:
+      "Obszar kadrowania. Strzałki przesuwają obrazek, + i - zmieniają powiększenie.",
+    cropZoom: "Powiększenie",
+    cropZoomIn: "Powiększ",
+    cropZoomOut: "Pomniejsz",
+    cropShape: "Kształt",
+    cropOriginal: "Oryginał",
+    cropShowsAbove: "Na dużym ekranie ten kształt jest nad odpowiedziami.",
+    cropShowsBeside: "Na dużym ekranie ten kształt jest obok odpowiedzi.",
+    cropConfirm: "Użyj obrazka",
+    cropError: "Nie udało się przyciąć obrazka. Spróbuj ponownie.",
+    trimTitle: "Wybierz fragment do pokazania",
+    trimHint:
+      "Przeciągnij uchwyty, aby ustawić początek i koniec klipu. Dotknij paska, aby zobaczyć dany moment.",
+    trimNoPreview:
+      "Ta przeglądarka nie odtwarza tego filmu, więc nie można wybrać fragmentu. Możesz przesłać cały film, jeśli ma najwyżej {limit} MB.",
+    trimStart: "Początek klipu",
+    trimEnd: "Koniec klipu",
+    trimPlay: "Odtwórz klip",
+    trimPause: "Pauza",
+    trimSize: "Około {size} MB z {limit} MB",
+    trimTooLarge: "Ten klip jest za duży, aby go przesłać. Skróć go.",
+    trimWorking: "Wycinanie filmu… {percent}%",
+    trimStop: "Zatrzymaj",
+    trimConfirm: "Użyj klipu",
+    trimUseWhole: "Prześlij cały film",
+    trimError:
+      "Nie udało się wyciąć fragmentu. Spróbuj ponownie lub wybierz inny film.",
+    trimUnsupported:
+      "Ta przeglądarka nie może wyciąć fragmentu z tego filmu. Wybierz krótszy plik.",
     heicConvertError:
       "Nie udało się odczytać zdjęcia HEIC. Zapisz je jako JPEG i spróbuj ponownie.",
     storageWarning: "Twoje obrazki zajmują {used} MB z {limit} MB.",

@@ -2,6 +2,10 @@ import { detectMediaKind } from "@/lib/mediaKind"
 
 import type { MediaKind } from "@/types/domain"
 
+// A picture at least this much wider than tall goes above the answers on the
+// host screen; a narrower one goes beside them at full height.
+export const LANDSCAPE_MIN_RATIO = 1.2
+
 export interface MediaDimensions {
   width: number
   height: number
