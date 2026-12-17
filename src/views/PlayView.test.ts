@@ -2,9 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
 import { useSessionStore } from "@/stores/session"
-import { makeLiveQuestion, makeSession, makeSnapshot } from "@/test/factories"
+import {
+  makeGameSummary,
+  makeLiveQuestion,
+  makeSession,
+  makeSnapshot,
+} from "@/test/factories"
 import { mountWithApp } from "@/test/pinia"
 import PlayView from "@/views/PlayView.vue"
+import HostControls from "@/components/play/HostControls.vue"
 import QuestionPhase from "@/components/play/QuestionPhase.vue"
 
 vi.mock("@/composables/useSessionLifecycle", () => ({
@@ -99,4 +105,65 @@ describe("live question timing", () => {
       view.unmount()
     }
   })
+})
+
+describe("host pause controls", () => {
+  it("keeps the Continue button while the game is paused", async () => {
+    const view = mountWithApp(PlayView, {
+      global: { stubs: { ConnectionIndicator: true } },
+    })
+    const store = useSessionStore()
+    store.snapshot = makeSnapshot({
+      session: makeSession({
+        phase: "answer_reveal",
+        phaseEndsAt: null,
+        isPaused: true,
+      }),
+      viewerRole: "host",
+      currentQuestion: makeLiveQuestion(),
+    })
+    try {
+      await nextTick()
+      const controls = view.getComponent(HostControls)
+      expect(controls.props("canPause")).toBe(true)
+      expect(controls.props("isPaused")).toBe(true)
+    } finally {
+      view.unmount()
+    }
+  })
+})
+
+describe("player reveal", () => {
+  it.each([
+    [1, "question"],
+    [5, "scores"],
+    [11, "results"],
+  ] as const)(
+    "after question %i tells the player the TV shows the %s",
+    async (index, nextOnTv) => {
+      const view = mountWithApp(PlayView, {
+        global: { stubs: { ConnectionIndicator: true } },
+      })
+      const store = useSessionStore()
+      store.snapshot = makeSnapshot({
+        session: makeSession({
+          phase: "answer_reveal",
+          currentQuestionIndex: index,
+          partCount: 2,
+          currentPartEndIndex: index < 6 ? 5 : 11,
+        }),
+        game: makeGameSummary({ questionCount: 12 }),
+        viewerRole: "player",
+        currentQuestion: makeLiveQuestion(),
+      })
+      try {
+        await nextTick()
+        expect(view.getComponent(QuestionPhase).props("nextOnTv")).toBe(
+          nextOnTv,
+        )
+      } finally {
+        view.unmount()
+      }
+    },
+  )
 })

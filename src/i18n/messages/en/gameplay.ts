@@ -50,6 +50,8 @@ export const enGameplayMessages = {
     yourPlace: "You are in place {rank} of {total}.",
     tapAnswer: "Tap your answer.",
     watchTv: "Look at the TV for the next question.",
+    watchTvScores: "Look at the TV for the round scores.",
+    watchTvResults: "Look at the TV for the final scores.",
     waitingKicker: "Answer saved",
     waitingTitle: "Wait for the others.",
     waitingBody: "Wait for the others.",

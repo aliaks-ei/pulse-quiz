@@ -272,6 +272,24 @@ copy.
    signs in with Google and checks their quiz list. Play one full game on 3 or
    more devices, including a reload in the middle of the game and a pause and
    resume.
+   - Done on 2026-12-17: a fresh export (14 quizzes, 196 questions, 317
+     media files) imported into staging with `--reset`, and `migrate:verify`
+     reported no differences. A 12-question, 2-round quiz with pictures was
+     played on an iPhone, Chrome and Firefox to the final scores, with a pause
+     and resume.
+   - `--reset` empties Better Auth's `session` table, but the 5-minute cookie
+     cache keeps a host looking signed in until the cache runs out. Sign in
+     again after a reset. Production starts empty, so the cutover is not
+     affected.
+   - Fixed: a paused game had no Continue button (`canPause` needed an end
+     time, which a pause clears; Supabase did the same). After the last
+     question of a round or of the game, players now read that the TV shows
+     the scores, not the next question. The join pages no longer wait for the
+     Turnstile check before they open: `/join` and `/join/:code` mint the
+     guest in the background, and the pages wait for it before their first
+     API call.
+   - Still to check: the hosts' own Google sign-ins and quiz counts, and why a
+     question's picture shows a moment after its text.
 7. **Cutover.** Choose a time when no game is running:
    1. Deploy a Netlify build that shows a maintenance notice.
    2. Export, import and verify.

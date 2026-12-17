@@ -102,6 +102,20 @@ const isFinalQuestion = computed(
     sessionStore.session.currentQuestionIndex + 1 >=
       sessionStore.game.questionCount,
 )
+// The TV shows the round scores after a round's last question, and the
+// final scores after the game's.
+const nextOnTv = computed(() => {
+  const session = sessionStore.session
+  if (isFinalQuestion.value) return "results"
+  if (
+    session != null &&
+    session.partCount > 1 &&
+    session.currentQuestionIndex >= session.currentPartEndIndex
+  ) {
+    return "scores"
+  }
+  return "question"
+})
 const currentSectionTitle = computed(() => {
   if (roundTotal.value <= 1) return null
 
@@ -116,8 +130,11 @@ const currentSectionTitle = computed(() => {
     sessionStore.game?.primaryLocale ?? defaultAppLocale,
   )
 })
+// A paused phase has no end time, but it still needs its Continue button.
 const canPause = computed(
-  () => sessionStore.session?.phaseEndsAt != null && !isAnswerTransition.value,
+  () =>
+    Boolean(sessionStore.session?.isPaused) ||
+    (sessionStore.session?.phaseEndsAt != null && !isAnswerTransition.value),
 )
 const advanceLabel = computed(() => {
   if (isReveal.value && isFinalQuestion.value) {
@@ -329,6 +346,7 @@ async function playAgain() {
             :timer-start-iso="timerStartIso"
             :timer-end-iso="timerEndIso"
             :is-paused="sessionStore.session?.isPaused ?? false"
+            :next-on-tv="nextOnTv"
             @submit="submitAnswer"
           />
 

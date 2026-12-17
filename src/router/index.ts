@@ -177,11 +177,17 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
 
-  // Only mint an anonymous user where an identity is actually required: every
-  // RPC is granted to `authenticated` alone, so joining and playing need one.
-  // Landing, auth and not-found routes just adopt whatever session exists.
-  if (to.meta.requiresIdentity || to.meta.sessionRoute) {
+  // Only mint a guest where an identity is actually required: joining and
+  // playing need one. Live session routes wait for it. The join pages open at
+  // once and mint it in the background, because the Turnstile check can take
+  // seconds and the old page would stay on screen meanwhile; they wait for it
+  // themselves before their first API call. Landing, auth and not-found routes
+  // just adopt whatever session exists.
+  if (to.meta.sessionRoute) {
     await authStore.ensureIdentity()
+  } else if (to.meta.requiresIdentity) {
+    // A failure surfaces when the page asks again.
+    void authStore.ensureIdentity().catch(() => {})
   } else {
     await authStore.restoreSession()
   }

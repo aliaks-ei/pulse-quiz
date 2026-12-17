@@ -8,8 +8,10 @@ import PageShell from "@/components/layout/PageShell.vue"
 import StepProgress from "@/components/ui/StepProgress.vue"
 import Button from "@/components/ui/Button.vue"
 import { gameService, isInvalidInviteError } from "@/services/gameService"
+import { useAuthStore } from "@/stores/auth"
 
 const router = useRouter()
+const authStore = useAuthStore()
 const roomCode = ref("")
 const isOpeningRoom = ref(false)
 const error = ref<string | null>(null)
@@ -42,6 +44,8 @@ async function openRoom(legacy = false) {
   error.value = null
 
   try {
+    // The router started minting the guest when this page opened.
+    await authStore.ensureIdentity()
     await gameService.getInviteSessionSummary(normalizedRoomCode.value)
     await router.push(`/join/${normalizedRoomCode.value}`)
   } catch (openRoomError) {
