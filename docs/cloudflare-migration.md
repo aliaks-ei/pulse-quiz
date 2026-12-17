@@ -302,7 +302,7 @@ copy.
 7. **Cutover** to `https://pulse-quiz.party`, a domain in this Cloudflare
    account. The production Worker answers only there (`workers_dev = false`),
    and `BETTER_AUTH_URL` is that origin. The old Netlify site,
-   `hb-trivia-quiz.netlify.app`, becomes a 301 redirect for every path
+   `pulse-quiz.netlify.app`, becomes a 301 redirect for every path
    (`netlify.toml`), so old bookmarks and `/join/<code>` links keep working.
 
    Before the day, once (both done on 2026-12-17):
