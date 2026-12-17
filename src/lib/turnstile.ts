@@ -1,7 +1,8 @@
-// Cloudflare Turnstile tokens for the Supabase auth endpoints that mint users.
+// Cloudflare Turnstile tokens for guest sign-ins, the one auth endpoint that
+// mints users without a Google account.
 //
-// Supabase verifies the token server-side for anonymous sign-ins and email OTP
-// requests once `[auth.captcha]` is enabled. When VITE_TURNSTILE_SITE_KEY is
+// The Worker's Better Auth captcha plugin verifies the token server-side on
+// /api/auth/sign-in/anonymous. When VITE_TURNSTILE_SITE_KEY is
 // unset the helper resolves undefined, so a fork running without a Turnstile
 // widget still signs in. A script or widget failure resolves undefined too:
 // the server, not the browser, decides whether a missing token is fatal.

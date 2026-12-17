@@ -17,7 +17,6 @@ export default defineConfigWithVueTs(
       "node_modules/**",
       "coverage/**",
       "stats.html",
-      "supabase/**",
       "public/**",
       "src/.temp/**",
       "workers/*/worker-configuration.d.ts",

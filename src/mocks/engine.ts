@@ -1,6 +1,6 @@
-// The mock backend: Supabase RPCs, table reads, Edge Functions and the live
-// session phase machine. Rules follow supabase/migrations closely, so the app
-// sees the same responses and phase order it sees in production.
+// The mock backend: the Worker's API routes and the live session phase
+// machine. Rules follow workers/api and src/lib/liveGame.ts, so the app sees
+// the same responses and phase order it sees in production.
 
 import type {
   GameQuestionRow,

@@ -1,7 +1,6 @@
-// Shared rules for copying production data from Supabase Postgres to D1:
-// which tables move, how each column converts, and how a row is compared after
-// the copy. export-supabase.ts, import-d1.ts and verify-d1.ts all use this, so
-// the import and the check can never disagree about a value.
+// The rules that copied production data from Supabase Postgres to D1, kept to
+// seed the tests: d1-transfer.fixture.ts is a small export in the old shape,
+// and seed.ts loads it into the test database through these conversions.
 
 export type ColumnKind =
   | "text"

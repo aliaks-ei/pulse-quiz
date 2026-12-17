@@ -1,5 +1,5 @@
 // The in-memory database behind mock mode. Rows keep the snake_case shape of
-// the Supabase tables, so the app's own normalizers run on them unchanged.
+// the D1 tables, so the app's own normalizers run on them unchanged.
 // State persists in localStorage, and every tab of the browser shares it.
 
 import type { GameWithQuestionsRow, I18nMapRow } from "@/types/dbRows"

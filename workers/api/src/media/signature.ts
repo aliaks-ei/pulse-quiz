@@ -1,6 +1,3 @@
-// Copied from supabase/functions/upload-question-media/mediaSignature.ts, which
-// goes away with the Edge Functions in phase 8.
-
 export type MediaKind = "image" | "audio" | "video"
 
 export type MediaSignature = {

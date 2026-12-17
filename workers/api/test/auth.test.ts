@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { fixtureIds } from "../../../scripts/d1-transfer.fixture"
+import { fixtureIds } from "./d1-transfer.fixture"
 import {
   call,
   CookieJar,

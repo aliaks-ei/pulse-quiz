@@ -1,10 +1,7 @@
 import { env } from "cloudflare:test"
 
-import {
-  buildImportStatements,
-  expectedRows,
-} from "../../../scripts/d1-transfer"
-import { fixtureExport } from "../../../scripts/d1-transfer.fixture"
+import { buildImportStatements, expectedRows } from "./d1-transfer"
+import { fixtureExport } from "./d1-transfer.fixture"
 
 // Tests share one database, so every copy starts with the reset deletes.
 // Statements run one by one, each in its own transaction: a remote
