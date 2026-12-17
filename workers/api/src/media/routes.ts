@@ -12,8 +12,7 @@ import {
   type MediaKind,
 } from "./signature"
 
-// Question media and player avatars, in one R2 bucket. Replaces the
-// media-url, upload-question-media and upload-avatar Edge Functions.
+// Question media and player avatars, in one R2 bucket.
 //
 // Uploads are the raw file as the request body, not multipart: the Worker
 // streams it to R2 and never holds a 25 MB file in memory or parses it.

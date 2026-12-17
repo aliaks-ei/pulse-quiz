@@ -1,8 +1,6 @@
 import { AVATAR_BUCKET } from "./media/routes"
 
-// The nightly jobs: the four retention jobs that ran in pg_cron, then the
-// media reaper that ran as its own Worker. Same rules as the Postgres
-// functions in the private schema.
+// The nightly jobs: the four retention jobs, then the media reaper.
 //
 // A job deletes only when RETENTION_MODE is "settings" and its
 // retention_settings row is armed. Otherwise it records what it would have

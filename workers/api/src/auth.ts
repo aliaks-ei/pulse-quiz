@@ -2,11 +2,11 @@ import { betterAuth } from "better-auth"
 import { anonymous, captcha } from "better-auth/plugins"
 
 // Sign-in for the whole app: Google for hosts, anonymous guests for players.
-// Users imported from Supabase keep their ids; see docs/cloudflare-migration.md
-// "How accounts are kept" for how a Google sign-in finds them again.
+// Users imported from Supabase kept their ids, so their quizzes and history
+// still point at them.
 
 // Guests need a unique email in the `user` table. Imported guests use the same
-// domain (scripts/d1-transfer.ts), and .invalid can never receive mail.
+// domain, and .invalid can never receive mail.
 export const ANONYMOUS_EMAIL_DOMAIN = "anonymous.invalid"
 
 const DAY_SECONDS = 24 * 60 * 60

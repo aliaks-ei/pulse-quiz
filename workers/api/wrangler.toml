@@ -1,5 +1,5 @@
 # The whole app on one Worker: the built Vue app as static assets, and the API,
-# auth and game WebSockets under /api. See docs/cloudflare-migration.md.
+# auth and game WebSockets under /api.
 name = "pulse-quiz"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"

@@ -41,7 +41,7 @@ Vue browser ── /api (Hono) ── Better Auth (Google + guests) ── D1
      └── WebSocket /api/sessions/:id/socket ── LiveSession Durable Object ── D1
 ```
 
-The game rules live in [`src/lib/liveGame.ts`](src/lib/liveGame.ts), shared by the Durable Object and the client tests. See [`docs/cloudflare-migration.md`](docs/cloudflare-migration.md) for Cloudflare cutover and verification notes.
+The game rules live in [`src/lib/liveGame.ts`](src/lib/liveGame.ts), shared by the Durable Object and the client tests.
 
 ## Prerequisites
 
@@ -136,7 +136,7 @@ Both deletions are irreversible. A quiz or game deleted from the app stays recov
 
 ## Hosting
 
-`cd workers/api && npm run deploy` (or `deploy:staging`) uploads the Worker together with the `dist/` build, so run `npm run build` first. Static files get their headers from [`public/_headers`](public/_headers): a Content Security Policy, `frame-ancestors 'none'` with a matching `X-Frame-Options`, HSTS, `Referrer-Policy`, `Permissions-Policy` and `X-Content-Type-Options`. The policy allows two third-party origins: `*.r2.cloudflarestorage.com` for presigned media and `challenges.cloudflare.com` for the Turnstile script and its widget iframe.
+Production runs at [pulse-quiz.party](https://pulse-quiz.party/), staging at `pulse-quiz-staging.aliaks-ei.workers.dev`. `cd workers/api && npm run deploy` (or `deploy:staging`) uploads the Worker together with the `dist/` build, so run `npm run build` first. Static files get their headers from [`public/_headers`](public/_headers): a Content Security Policy, `frame-ancestors 'none'` with a matching `X-Frame-Options`, HSTS, `Referrer-Policy`, `Permissions-Policy` and `X-Content-Type-Options`. The policy allows two third-party origins: `*.r2.cloudflarestorage.com` for presigned media and `challenges.cloudflare.com` for the Turnstile script and its widget iframe.
 
 Turnstile is the part that fails quietly: drop `challenges.cloudflare.com` from `script-src` or `frame-src` and every guest sign-in breaks in production, while local development, where the captcha is optional, stays green.
 
