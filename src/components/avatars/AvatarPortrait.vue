@@ -6,7 +6,7 @@ import {
   avatarPresetSources,
 } from "@/components/avatars/avatarPresets"
 import { cn } from "@/lib/utils"
-import { supabase } from "@/services/supabase"
+import { resolveMediaUrl } from "@/lib/mediaUrl"
 import type { AvatarKey } from "@/types/domain"
 
 const props = withDefaults(
@@ -38,13 +38,8 @@ watch(
     source.value = avatarPresetSources[avatarKey]
     if (!avatarAssetPath) return
 
-    const { data, error } = await supabase.storage
-      .from("player-avatars")
-      .createSignedUrl(avatarAssetPath, 60 * 60)
-
-    if (!error && data?.signedUrl && request === sourceRequest) {
-      source.value = data.signedUrl
-    }
+    const url = await resolveMediaUrl(avatarAssetPath)
+    if (url && request === sourceRequest) source.value = url
   },
   { immediate: true },
 )

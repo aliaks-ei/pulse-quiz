@@ -11,7 +11,6 @@ import PageShell from "@/components/layout/PageShell.vue"
 import LanguageSwitcher from "@/components/ui/LanguageSwitcher.vue"
 import Spinner from "@/components/ui/Spinner.vue"
 import { cn } from "@/lib/utils"
-import { isSupabaseConfigured } from "@/services/supabase"
 import { useAuthStore } from "@/stores/auth"
 
 const route = useRoute()
@@ -133,13 +132,6 @@ function signOutFromMenu(close: () => void) {
       ref="topChrome"
       class="fixed inset-x-0 top-0 z-50"
     >
-      <div
-        v-if="!isSupabaseConfigured"
-        class="border-b-2 border-[#e8c98f] bg-warning-surface px-5 py-3 text-center text-base text-warning-text"
-      >
-        {{ t("shell.previewOnly") }}
-      </div>
-
       <header class="border-b-2 border-warm-border bg-white">
         <PageShell class="py-2.5">
           <div class="flex items-center justify-between gap-3">

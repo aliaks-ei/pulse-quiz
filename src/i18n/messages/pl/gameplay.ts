@@ -52,6 +52,8 @@ export const plGameplayMessages = {
     yourPlace: "Jesteś na miejscu {rank} z {total}.",
     tapAnswer: "Naciśnij swoją odpowiedź.",
     watchTv: "Następne pytanie pojawi się na telewizorze.",
+    watchTvScores: "Wyniki rundy pojawią się na telewizorze.",
+    watchTvResults: "Wyniki gry pojawią się na telewizorze.",
     waitingKicker: "Odpowiedź zapisana",
     waitingTitle: "Poczekaj na innych.",
     waitingBody: "Poczekaj na innych.",

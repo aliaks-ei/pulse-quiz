@@ -1,65 +1,44 @@
-export interface AuthSession {
-  user: {
-    id: string
-    email?: string
-    is_anonymous?: boolean
+import { apiRequest } from "@/services/api"
+
+// Better Auth on the Worker keeps the session in an httpOnly cookie, so the
+// app only ever asks who it is.
+
+export interface AuthUser {
+  id: string
+  email: string | null
+  isAnonymous: boolean
+}
+
+type SessionResponse = {
+  user?: { id?: unknown; email?: unknown; isAnonymous?: unknown }
+} | null
+
+function toUser(body: SessionResponse | undefined): AuthUser | null {
+  const user = body?.user
+  if (!user || typeof user.id !== "string") return null
+  return {
+    id: user.id,
+    email: typeof user.email === "string" ? user.email : null,
+    isAnonymous: Boolean(user.isAnonymous),
   }
-}
-
-export interface AuthBootstrapClient {
-  getSession: () => Promise<{
-    data: {
-      session: AuthSession | null
-    }
-  }>
-  signInAnonymously: (options?: {
-    options?: { captchaToken?: string }
-  }) => Promise<{
-    data: {
-      session?: AuthSession | null
-      user: {
-        id: string
-        email?: string
-        is_anonymous?: boolean
-      } | null
-    }
-    error: Error | null
-  }>
-}
-
-export interface AuthBootstrapResult {
-  session: AuthSession | null
-  userId: string | null
 }
 
 // Reads whatever session the browser already holds. Never mints a user, so it
 // is safe on routes a crawler or a first-time visitor can reach.
-export async function restoreAuthSession(
-  client: Pick<AuthBootstrapClient, "getSession">,
-): Promise<AuthBootstrapResult> {
-  const { data } = await client.getSession()
-
-  return {
-    session: data.session,
-    userId: data.session?.user.id ?? null,
-  }
+export async function restoreAuthSession(): Promise<AuthUser | null> {
+  return toUser(await apiRequest<SessionResponse>("/auth/get-session"))
 }
 
-// Mints the anonymous user the RPC surface needs. Only call it on routes that
-// cannot work without an identity: joining a room, and live session routes.
+// Mints the guest the game routes need. Only call it on routes that cannot
+// work without an identity: joining a room, and live session routes.
 export async function signInAnonymously(
-  client: Pick<AuthBootstrapClient, "getSession" | "signInAnonymously">,
   captchaToken?: string,
-): Promise<AuthBootstrapResult> {
-  const { data: signInData, error } = await client.signInAnonymously(
-    captchaToken ? { options: { captchaToken } } : undefined,
-  )
-  if (error) throw error
-
-  const session = signInData.session ?? (await client.getSession()).data.session
-
-  return {
-    session,
-    userId: session?.user.id ?? signInData.user?.id ?? null,
-  }
+): Promise<AuthUser> {
+  const body = await apiRequest<SessionResponse>("/auth/sign-in/anonymous", {
+    method: "POST",
+    headers: captchaToken ? { "x-captcha-response": captchaToken } : {},
+  })
+  const user = toUser(body) ?? (await restoreAuthSession())
+  if (!user) throw new Error("Guest sign-in returned no user")
+  return user
 }

@@ -1,9 +1,9 @@
 // Runs the app's real gameService against the mock backend, so a change to an
-// RPC contract that the mock no longer matches fails here, not in the browser.
+// API contract that the mock no longer matches fails here, not in the browser.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/services/supabase", () => import("@/mocks/supabaseClient"))
+vi.mock("@/services/api", () => import("@/mocks/apiClient"))
 
 import { setIdentity } from "@/mocks/auth"
 import { coverKeys } from "@/lib/quizCover"

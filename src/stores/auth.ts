@@ -1,69 +1,38 @@
-import type { Session } from "@supabase/supabase-js"
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { getAppLocale } from "@/i18n"
-import { restoreAuthSession, signInAnonymously } from "@/lib/authBootstrap"
+import {
+  restoreAuthSession,
+  signInAnonymously,
+  type AuthUser,
+} from "@/lib/authBootstrap"
 import { UserFacingError } from "@/lib/userFacingError"
 import { getCaptchaToken } from "@/lib/turnstile"
-import { supabase } from "@/services/supabase"
+import { apiRequest } from "@/services/api"
 
-function resolveAppUrl() {
-  const configuredUrl = import.meta.env.VITE_APP_URL?.trim()
-  if (configuredUrl) {
-    return configuredUrl.replace(/\/$/, "")
-  }
-
-  if (typeof window !== "undefined") {
-    return window.location.origin
-  }
-
-  return "http://localhost:5175"
-}
-
-function buildAuthCallbackUrl(next = "/library", russianEmail = false) {
-  const url = new URL("/auth/callback", resolveAppUrl())
-  url.searchParams.set("next", next)
-  if (russianEmail) url.searchParams.set("locale", "ru")
-  return url.toString()
+function callbackPath(next: string) {
+  return `/auth/callback?${new URLSearchParams({ next })}`
 }
 
 export const useAuthStore = defineStore("auth", () => {
-  const session = ref<Session | null>(null)
+  const user = ref<AuthUser | null>(null)
   const isReady = ref(false)
-  let hasBoundAuthListener = false
   let restorePromise: Promise<void> | null = null
   let identityPromise: Promise<void> | null = null
   let hostSessionWaiters: Array<{
     resolve: () => void
-    reject: (reason?: unknown) => void
     timeoutId: number
   }> = []
 
-  function resolveHostSessionWaiters() {
-    for (const waiter of hostSessionWaiters) {
-      window.clearTimeout(waiter.timeoutId)
-      waiter.resolve()
+  function setUser(next: AuthUser | null) {
+    user.value = next
+    if (next && !next.isAnonymous) {
+      for (const waiter of hostSessionWaiters) {
+        window.clearTimeout(waiter.timeoutId)
+        waiter.resolve()
+      }
+      hostSessionWaiters = []
     }
-
-    hostSessionWaiters = []
-  }
-
-  function syncSession(nextSession: Session | null) {
-    session.value = nextSession
-
-    if (nextSession?.user && !nextSession.user.is_anonymous) {
-      resolveHostSessionWaiters()
-    }
-  }
-
-  function bindAuthListener() {
-    if (hasBoundAuthListener) return
-
-    supabase.auth.onAuthStateChange((_event, nextSession) => {
-      syncSession(nextSession)
-    })
-    hasBoundAuthListener = true
   }
 
   // Adopts an existing session without creating one. Every route runs this.
@@ -73,9 +42,7 @@ export const useAuthStore = defineStore("auth", () => {
 
     restorePromise = (async () => {
       try {
-        const result = await restoreAuthSession(supabase.auth)
-        syncSession(result.session as Session | null)
-        bindAuthListener()
+        setUser(await restoreAuthSession())
         isReady.value = true
       } finally {
         restorePromise = null
@@ -85,18 +52,16 @@ export const useAuthStore = defineStore("auth", () => {
     return restorePromise
   }
 
-  // Guarantees a user id. Only routes that call an RPC need this, because the
-  // whole RPC surface is granted to `authenticated` and nothing to `anon`.
+  // Guarantees a user id. Only the game routes need one: a guest is minted
+  // for a player who has not signed in.
   async function ensureIdentity() {
     await restoreSession()
-    if (session.value) return
+    if (user.value) return
     if (identityPromise) return identityPromise
 
     identityPromise = (async () => {
       try {
-        const captchaToken = await getCaptchaToken()
-        const result = await signInAnonymously(supabase.auth, captchaToken)
-        syncSession(result.session as Session | null)
+        setUser(await signInAnonymously(await getCaptchaToken()))
       } finally {
         identityPromise = null
       }
@@ -105,50 +70,24 @@ export const useAuthStore = defineStore("auth", () => {
     return identityPromise
   }
 
-  async function signInWithMagicLink(email: string, next = "/library") {
-    const normalizedEmail = email.trim().toLowerCase()
-    const captchaToken = await getCaptchaToken()
-    const { error } = await supabase.auth.signInWithOtp({
-      email: normalizedEmail,
-      options: {
-        emailRedirectTo: buildAuthCallbackUrl(next, getAppLocale() === "ru"),
-        captchaToken,
-      },
-    })
-
-    if (error) throw error
-  }
-
-  // The same email carries a one-time code and a sign-in link.
-  async function verifyEmailCode(email: string, code: string) {
-    const { data, error } = await supabase.auth.verifyOtp({
-      email: email.trim().toLowerCase(),
-      token: code.replace(/\D/g, ""),
-      type: "email",
-    })
-
-    if (error) throw error
-    syncSession(data.session)
-  }
-
+  // Better Auth sends the browser to Google and back to /auth/callback, which
+  // finishes on the page `next` names. A guest who signs in keeps their user.
   async function signInWithGoogle(next = "/library") {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: buildAuthCallbackUrl(next),
+    const { url } = await apiRequest<{ url: string }>("/auth/sign-in/social", {
+      json: {
+        provider: "google",
+        callbackURL: callbackPath(next),
+        errorCallbackURL: `/auth?${new URLSearchParams({ next })}`,
       },
     })
-
-    if (error) throw error
+    window.location.assign(url)
   }
 
   // Drops the session outright. The next route that needs an identity mints a
-  // fresh anonymous user; signing out should not mint one on its own.
+  // fresh guest; signing out should not mint one on its own.
   async function signOut() {
-    const { error } = await supabase.auth.signOut()
-    if (error) throw error
-
-    syncSession(null)
+    await apiRequest("/auth/sign-out", { method: "POST", json: {} })
+    setUser(null)
   }
 
   async function waitForHostSession(timeoutMs = 10000) {
@@ -167,24 +106,18 @@ export const useAuthStore = defineStore("auth", () => {
         )
       }, timeoutMs)
 
-      hostSessionWaiters.push({
-        resolve,
-        reject,
-        timeoutId,
-      })
+      hostSessionWaiters.push({ resolve, timeoutId })
     })
   }
 
-  const user = computed(() => session.value?.user ?? null)
   const userId = computed(() => user.value?.id ?? null)
   const userEmail = computed(() => user.value?.email ?? null)
-  const isAnonymous = computed(() => Boolean(user.value?.is_anonymous))
+  const isAnonymous = computed(() => Boolean(user.value?.isAnonymous))
   const isHostAuthenticated = computed(() =>
-    Boolean(user.value && !user.value.is_anonymous),
+    Boolean(user.value && !user.value.isAnonymous),
   )
 
   return {
-    session,
     user,
     userId,
     userEmail,
@@ -193,8 +126,6 @@ export const useAuthStore = defineStore("auth", () => {
     isReady,
     restoreSession,
     ensureIdentity,
-    signInWithMagicLink,
-    verifyEmailCode,
     signInWithGoogle,
     signOut,
     waitForHostSession,

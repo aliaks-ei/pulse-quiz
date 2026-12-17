@@ -1,98 +1,164 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/services/supabase", async () => {
-  const mod = await import("@/test/mock-supabase")
-  return { supabase: mod.supabaseMock, isSupabaseConfigured: true }
-})
+vi.mock(
+  "@/services/api",
+  async () => (await import("@/test/mock-api")).apiModule,
+)
 
-import { subscribeToSession } from "@/services/realtime"
-import {
-  emitChannelStatus,
-  emitPostgresChange,
-  getChannel,
-  mockCalls,
-  resetMockSupabase,
-} from "@/test/mock-supabase"
+import { connectSessionSocket } from "@/services/realtime"
+import { makeSnapshot } from "@/test/factories"
 
-const handlers = () => ({
-  onSessionChange: vi.fn(),
-  onQuestion: vi.fn(),
-  onQuestionChannelStatus: vi.fn(),
-  onPlayerChange: vi.fn(),
-  onAnswerChange: vi.fn(),
-})
+class FakeSocket extends EventTarget {
+  static CONNECTING = 0
+  static OPEN = 1
+  static CLOSING = 2
+  static CLOSED = 3
+  static all: FakeSocket[] = []
+
+  readyState = FakeSocket.CONNECTING
+  sent: string[] = []
+  closedWith: number | null = null
+
+  constructor(readonly url: string) {
+    super()
+    FakeSocket.all.push(this)
+  }
+
+  send(data: string) {
+    this.sent.push(data)
+  }
+
+  close(code = 1000) {
+    this.closedWith = code
+    this.readyState = FakeSocket.CLOSED
+  }
+
+  open() {
+    this.readyState = FakeSocket.OPEN
+    this.dispatchEvent(new Event("open"))
+  }
+
+  receive(data: unknown) {
+    this.dispatchEvent(
+      new MessageEvent("message", {
+        data: typeof data === "string" ? data : JSON.stringify(data),
+      }),
+    )
+  }
+
+  drop(code = 1006) {
+    this.readyState = FakeSocket.CLOSED
+    this.dispatchEvent(new CloseEvent("close", { code }))
+  }
+}
+
+const latest = () => FakeSocket.all.at(-1)!
+
+function handlers() {
+  return { onSnapshot: vi.fn(), onEnded: vi.fn(), onStatusChange: vi.fn() }
+}
 
 beforeEach(() => {
-  resetMockSupabase()
+  FakeSocket.all = []
+  vi.useFakeTimers()
+  vi.stubGlobal("WebSocket", FakeSocket)
 })
 
-describe("subscribeToSession", () => {
-  it("opens session, players, and answers channels when a player id is given", () => {
-    subscribeToSession("s-1", "p-1", handlers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
-    expect(getChannel("session:s-1")).toBeDefined()
-    expect(getChannel("session-players:s-1")).toBeDefined()
-    expect(getChannel("session-answers:s-1:p-1")).toBeDefined()
-  })
-
-  it("skips the answers channel without a player id", () => {
-    subscribeToSession("s-1", null, handlers())
-    expect(getChannel("session-answers:s-1:null")).toBeUndefined()
-    expect(getChannel("session:s-1")).toBeDefined()
-  })
-
-  it("reports connected only once every channel is subscribed", () => {
-    const onStatus = vi.fn()
-    subscribeToSession("s-1", "p-1", handlers(), onStatus)
-
-    emitChannelStatus("session:s-1", "SUBSCRIBED")
-    emitChannelStatus("session-players:s-1", "SUBSCRIBED")
-    expect(onStatus).toHaveBeenLastCalledWith("connecting")
-
-    emitChannelStatus("session-answers:s-1:p-1", "SUBSCRIBED")
-    expect(onStatus).toHaveBeenLastCalledWith("connected")
-  })
-
-  it("reports disconnected when any channel errors", () => {
-    const onStatus = vi.fn()
-    subscribeToSession("s-1", "p-1", handlers(), onStatus)
-
-    emitChannelStatus("session:s-1", "SUBSCRIBED")
-    emitChannelStatus("session-players:s-1", "CHANNEL_ERROR")
-    expect(onStatus).toHaveBeenLastCalledWith("disconnected")
-  })
-
-  it("routes postgres changes to the matching handler", () => {
+describe("connectSessionSocket", () => {
+  it("opens the session's socket and reports it connected", () => {
     const h = handlers()
-    subscribeToSession("s-1", "p-1", h)
+    connectSessionSocket("s-1", h)
 
-    const payload = { eventType: "UPDATE", new: { id: "s-1" } }
-    emitPostgresChange("session:s-1", payload)
-    expect(h.onSessionChange).toHaveBeenCalledWith(payload)
-
-    emitPostgresChange("session-players:s-1", payload)
-    expect(h.onPlayerChange).toHaveBeenCalledWith(payload)
-
-    emitPostgresChange("session-answers:s-1:p-1", payload)
-    expect(h.onAnswerChange).toHaveBeenCalledWith(payload)
+    expect(latest().url).toBe("ws://localhost/api/sessions/s-1/socket")
+    expect(h.onStatusChange).toHaveBeenLastCalledWith("connecting")
+    latest().open()
+    expect(h.onStatusChange).toHaveBeenLastCalledWith("connected")
   })
 
-  it("receives private questions independently from the fallback feed", () => {
+  it("hands each pushed snapshot to the store", () => {
     const h = handlers()
-    subscribeToSession("s-1", "p-1", h)
-    const name = "quiz-question:s-1"
-    expect(getChannel(name)?.options).toEqual({ config: { private: true } })
-    emitChannelStatus(name, "SUBSCRIBED")
-    expect(h.onQuestionChannelStatus).toHaveBeenLastCalledWith(true)
-    getChannel(name)?.handlers[0]?.callback({ payload: { revision: 3 } })
-    expect(h.onQuestion).toHaveBeenCalledWith({ revision: 3 })
-    emitChannelStatus(name, "CHANNEL_ERROR")
-    expect(h.onQuestionChannelStatus).toHaveBeenLastCalledWith(false)
+    connectSessionSocket("s-1", h)
+    latest().open()
+    const snapshot = makeSnapshot()
+
+    latest().receive({ type: "snapshot", serverTime: 42, snapshot })
+    latest().receive("pong")
+    latest().receive("not json")
+
+    expect(h.onSnapshot).toHaveBeenCalledTimes(1)
+    expect(h.onSnapshot).toHaveBeenCalledWith(snapshot, 42)
   })
 
-  it("removes every channel on teardown", async () => {
-    const teardown = subscribeToSession("s-1", "p-1", handlers())
-    await teardown()
-    expect(mockCalls.removeChannel).toHaveLength(4)
+  it("pings every 20 seconds so the object keeps the viewer connected", () => {
+    connectSessionSocket("s-1", handlers())
+    latest().open()
+
+    vi.advanceTimersByTime(40_000)
+
+    expect(latest().sent).toEqual(["ping", "ping"])
+  })
+
+  it("asks for a snapshot only while open", () => {
+    const socket = connectSessionSocket("s-1", handlers())
+    expect(socket.requestSnapshot()).toBe(false)
+
+    latest().open()
+    expect(socket.requestSnapshot()).toBe(true)
+    expect(latest().sent).toEqual(["snapshot"])
+  })
+
+  it("reconnects with backoff after the connection drops", () => {
+    const h = handlers()
+    connectSessionSocket("s-1", h)
+    latest().open()
+
+    latest().drop()
+    expect(h.onStatusChange).toHaveBeenLastCalledWith("disconnected")
+    expect(FakeSocket.all).toHaveLength(1)
+
+    vi.advanceTimersByTime(1_000)
+    expect(FakeSocket.all).toHaveLength(2)
+  })
+
+  it("stops for good when the game ends", () => {
+    const h = handlers()
+    connectSessionSocket("s-1", h)
+    latest().open()
+
+    latest().receive({ type: "ended" })
+    latest().drop(4004)
+    vi.advanceTimersByTime(60_000)
+
+    expect(h.onEnded).toHaveBeenCalledTimes(1)
+    expect(FakeSocket.all).toHaveLength(1)
+  })
+
+  it("treats a 4004 close as the end of the game", () => {
+    const h = handlers()
+    connectSessionSocket("s-1", h)
+    latest().open()
+
+    latest().drop(4004)
+    vi.advanceTimersByTime(60_000)
+
+    expect(h.onEnded).toHaveBeenCalledTimes(1)
+    expect(FakeSocket.all).toHaveLength(1)
+  })
+
+  it("closes cleanly and never reconnects after close", () => {
+    const socket = connectSessionSocket("s-1", handlers())
+    const first = latest()
+    first.open()
+
+    socket.close()
+    vi.advanceTimersByTime(60_000)
+
+    expect(first.closedWith).toBe(1000)
+    expect(FakeSocket.all).toHaveLength(1)
   })
 })

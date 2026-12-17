@@ -20,6 +20,8 @@ export default defineConfigWithVueTs(
       "supabase/**",
       "public/**",
       "src/.temp/**",
+      "workers/*/worker-configuration.d.ts",
+      "workers/*/.wrangler/**",
     ],
   },
   pluginVue.configs["flat/recommended"],

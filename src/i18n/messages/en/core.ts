@@ -26,7 +26,6 @@ export const enCoreMessages = {
     results: "Results",
   },
   shell: {
-    previewOnly: "Preview only. Add the Supabase keys to play real games.",
     hostAccount: "Your account",
     signOut: "Sign out",
     signingOut: "Signing out...",

@@ -52,6 +52,8 @@ export const beGameplayMessages = {
     yourPlace: "Вы на {rank} месцы з {total}.",
     tapAnswer: "Націсніце на свой адказ.",
     watchTv: "Наступнае пытанне з'явіцца на тэлевізары.",
+    watchTvScores: "Вынікі раўнда з'явяцца на тэлевізары.",
+    watchTvResults: "Вынікі гульні з'явяцца на тэлевізары.",
     waitingKicker: "Адказ захаваны",
     waitingTitle: "Пачакайце астатніх.",
     waitingBody: "Пачакайце астатніх.",

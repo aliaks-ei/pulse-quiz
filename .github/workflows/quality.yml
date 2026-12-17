@@ -23,3 +23,19 @@ jobs:
       - run: npx prettier . --check
       - run: npm run test
       - run: npm run build
+
+  api-worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/api
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: workers/api/package-lock.json
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm test

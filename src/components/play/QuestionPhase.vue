@@ -50,6 +50,8 @@ const props = defineProps<{
   primaryLocale?: AppLocale
   leaderboardEntries?: SessionLeaderboardEntry[]
   currentPlayerId?: string | null
+  /** What the TV shows after this reveal. */
+  nextOnTv?: "question" | "scores" | "results"
 }>()
 
 const emit = defineEmits<{
@@ -58,6 +60,12 @@ const emit = defineEmits<{
 
 const sessionStore = useSessionStore()
 const { t } = useI18n()
+
+const watchTvKey = computed(() => {
+  if (props.nextOnTv === "results") return "questionPhase.watchTvResults"
+  if (props.nextOnTv === "scores") return "questionPhase.watchTvScores"
+  return "questionPhase.watchTv"
+})
 
 const currentQuestion = computed(() =>
   props.question === undefined ? sessionStore.currentQuestion : props.question,
@@ -773,7 +781,7 @@ function playerOptionState(optionId: string) {
 
       <p class="text-balance text-center text-[color:var(--text-muted)]">
         <Tv class="mr-1.5 inline size-5 align-[-0.2em]" aria-hidden="true" />{{
-          t("questionPhase.watchTv")
+          t(watchTvKey)
         }}
       </p>
     </div>

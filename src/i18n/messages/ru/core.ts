@@ -26,8 +26,6 @@ export const ruCoreMessages = {
     results: "Результаты",
   },
   shell: {
-    previewOnly:
-      "Только просмотр. Добавьте ключи Supabase, чтобы играть по-настоящему.",
     hostAccount: "Ваш аккаунт",
     signOut: "Выйти",
     signingOut: "Выходим...",

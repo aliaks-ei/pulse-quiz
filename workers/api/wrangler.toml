@@ -1,0 +1,94 @@
+# The whole app on one Worker: the built Vue app as static assets, and the API,
+# auth and game WebSockets under /api. See docs/cloudflare-migration.md.
+name = "pulse-quiz"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+account_id = "c3dea21134295d105170f3662db71985"
+# Production answers only on its own domain: Better Auth trusts one origin, so
+# a second URL for the same app could not sign anyone in.
+workers_dev = false
+routes = [{ pattern = "pulse-quiz.party", custom_domain = true }]
+# Per-version preview URLs would serve old builds against the live database.
+preview_urls = false
+
+# The public origin: Better Auth builds the Google redirect URI from it.
+[vars]
+BETTER_AUTH_URL = "https://pulse-quiz.party"
+# Media URLs are signed for this account's R2 endpoint and this bucket.
+QUESTION_MEDIA_BUCKET = "pulse-quiz-question-media"
+R2_ACCOUNT_ID = "c3dea21134295d105170f3662db71985"
+# "report" runs every retention job as a dry run and only records what it
+# would delete. Switch to "settings" (obey retention_settings.is_armed) only
+# after reading a cycle of retention_runs written by this Worker: the
+# deletions cannot be undone. See AGENTS.md.
+RETENTION_MODE = "report"
+# Deletes the R2 objects of assets marked scheduled_for_deletion.
+MEDIA_REAPER = "on"
+
+# Retention jobs, then the media reaper.
+[triggers]
+crons = ["10 3 * * *"]
+
+[assets]
+directory = "../../dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pulse-quiz"
+database_id = "dab06aee-4bd8-49ec-a828-abbd868777b9"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "QUESTION_MEDIA"
+bucket_name = "pulse-quiz-question-media"
+
+[[durable_objects.bindings]]
+name = "LIVE_SESSION"
+class_name = "LiveSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveSession"]
+
+# Staging gets its own D1 copy of production data. It shares the media bucket:
+# copied quizzes point at the same keys, and staging never runs the reaper.
+[env.staging]
+name = "pulse-quiz-staging"
+workers_dev = true
+routes = []
+
+[env.staging.vars]
+BETTER_AUTH_URL = "https://pulse-quiz-staging.aliaks-ei.workers.dev"
+QUESTION_MEDIA_BUCKET = "pulse-quiz-question-media"
+R2_ACCOUNT_ID = "c3dea21134295d105170f3662db71985"
+RETENTION_MODE = "report"
+# Never "on": the bucket is production's, and staging's copy of the rows
+# drifts from production as tests edit it.
+MEDIA_REAPER = "off"
+
+[env.staging.triggers]
+crons = ["10 3 * * *"]
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "pulse-quiz-staging"
+database_id = "19329f51-5edc-4200-a657-3c397ddb6576"
+migrations_dir = "migrations"
+
+[[env.staging.r2_buckets]]
+binding = "QUESTION_MEDIA"
+bucket_name = "pulse-quiz-question-media"
+
+[[env.staging.durable_objects.bindings]]
+name = "LIVE_SESSION"
+class_name = "LiveSession"
+
+# Secrets, set with `npx wrangler secret put <NAME> [--env staging]` from this
+# directory, never in a tracked file (also declared in src/secrets.d.ts):
+# BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID,
+# GOOGLE_CLIENT_SECRET, TURNSTILE_SECRET_KEY, R2_ACCESS_KEY_ID,
+# R2_SECRET_ACCESS_KEY.

@@ -50,6 +50,8 @@ export const ruGameplayMessages = {
     yourPlace: "Место {rank} из {total}",
     tapAnswer: "Выберите вариант ответа",
     watchTv: "Следующий вопрос появится на общем экране.",
+    watchTvScores: "Результаты раунда появятся на общем экране.",
+    watchTvResults: "Итоги игры появятся на общем экране.",
     waitingKicker: "Ответ принят",
     waitingTitle: "Подождите остальных.",
     waitingBody: "Подождите остальных.",

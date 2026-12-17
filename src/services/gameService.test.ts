@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/services/supabase", async () => {
-  const mod = await import("@/test/mock-supabase")
-  return { supabase: mod.supabaseMock, isSupabaseConfigured: true }
-})
+vi.mock(
+  "@/services/api",
+  async () => (await import("@/test/mock-api")).apiModule,
+)
 
 import {
   gameService,
@@ -11,17 +11,16 @@ import {
   normalizeSnapshot,
   validateQuestionMediaFile,
 } from "@/services/gameService"
+import { ApiError } from "@/services/apiError"
 import {
-  mockCalls,
-  resetMockSupabase,
-  setFunctionResult,
-  setRpc,
-  setRpcError,
-  setTableResult,
-} from "@/test/mock-supabase"
+  apiCalls,
+  lastCall,
+  resetMockApi,
+  setApi,
+  setApiError,
+} from "@/test/mock-api"
 import { clearMediaUrlCache } from "@/lib/mediaUrl"
 import { makeGame, makeSnapshot } from "@/test/factories"
-import { withTestPinia } from "@/test/pinia"
 import type { GameWithQuestionsRow } from "@/types/dbRows"
 import type { QuizQuestion } from "@/types/domain"
 
@@ -78,22 +77,19 @@ function normalizedQuestion(): QuizQuestion {
 }
 
 beforeEach(() => {
-  resetMockSupabase()
+  resetMockApi()
   clearMediaUrlCache()
 })
 
 function presigned(paths: string[]) {
   const expiresAt = Math.floor(Date.now() / 1000) + 2 * 60 * 60
   return {
-    data: {
-      urls: Object.fromEntries(
-        paths.map((path) => [
-          path,
-          { url: `https://r2.example/${path}?signed`, expiresAt },
-        ]),
-      ),
-      legacy: [],
-    },
+    urls: Object.fromEntries(
+      paths.map((path) => [
+        path,
+        { url: `https://r2.example/${path}?signed`, expiresAt },
+      ]),
+    ),
   }
 }
 
@@ -121,33 +117,25 @@ describe("normalizeSnapshot", () => {
 })
 
 describe("listGames", () => {
-  it("queries the view and normalizes rows", async () => {
-    setTableResult("games_with_questions", { data: [gameRow()] })
+  it("reads the library and normalizes rows", async () => {
+    setApi("GET /games", [gameRow()])
 
     const games = await gameService.listGames()
 
     expect(games).toHaveLength(1)
     expect(games[0]).toMatchObject({ id: "game-1", title: "Trivia" })
     expect(games[0].questions[0].points).toBe(2)
-    expect(mockCalls.from.some((c) => c.name === "games_with_questions")).toBe(
-      true,
-    )
   })
 
-  it("returns an empty list when the view yields null", async () => {
-    setTableResult("games_with_questions", { data: null })
-    expect(await gameService.listGames()).toEqual([])
-  })
-
-  it("throws when the query errors", async () => {
-    setTableResult("games_with_questions", { error: new Error("db down") })
+  it("throws when the request fails", async () => {
+    setApiError("GET /games", new Error("db down"))
     await expect(gameService.listGames()).rejects.toThrow("db down")
   })
 })
 
 describe("getGame", () => {
   it("normalizes a single game", async () => {
-    setTableResult("games_with_questions", { data: gameRow() })
+    setApi("GET /games/game-1", gameRow())
     const game = await gameService.getGame("game-1")
     expect(game.id).toBe("game-1")
     expect(game.questions).toHaveLength(1)
@@ -165,8 +153,8 @@ describe("question media urls", () => {
       path: "assets/q.webp",
       publicUrl: stale,
     }
-    setTableResult("games_with_questions", { data: row })
-    setFunctionResult("media-url", presigned(["assets/q.webp"]))
+    setApi("GET /games/game-1", row)
+    setApi("POST /media/urls", presigned(["assets/q.webp"]))
 
     const game = await gameService.getGame("game-1")
 
@@ -176,7 +164,7 @@ describe("question media urls", () => {
   })
 
   it("saves the media path without the url", async () => {
-    setRpc("save_game", { id: "game-1", revision: 1 })
+    setApi("PUT /games/game-1", { id: "game-1", revision: 1 })
     const question = {
       ...normalizedQuestion(),
       media: {
@@ -214,38 +202,34 @@ describe("question media urls", () => {
       ],
     })
 
-    const call = mockCalls.rpc.find(({ name }) => name === "save_game")
-    const params = call?.params as {
-      p_game: { sections: Array<{ questions: QuizQuestion[] }> }
+    const body = lastCall("PUT /games/game-1")?.init.json as {
+      game: { sections: Array<{ questions: QuizQuestion[] }> }
     }
-    const saved = params.p_game.sections[0].questions[0]
+    const saved = body.game.sections[0].questions[0]
     expect(saved.media).toEqual({ kind: "image", path: "assets/q.webp" })
     expect(saved.revealMedia).toEqual({ kind: "image", path: "assets/r.webp" })
   })
 })
 
-describe("rpc wrappers", () => {
-  it("startSession returns the rpc payload", async () => {
-    setRpc("create_live_session", {
+describe("api wrappers", () => {
+  it("startSession returns the created session", async () => {
+    setApi("POST /sessions", {
       sessionId: "s-1",
       inviteCode: "ABC123",
       reusedExisting: false,
     })
     const result = await gameService.startSession("game-1")
     expect(result.sessionId).toBe("s-1")
-    expect(mockCalls.rpc.at(-1)).toMatchObject({
-      name: "create_live_session",
-      params: { p_game_id: "game-1" },
-    })
+    expect(lastCall()?.init.json).toEqual({ gameId: "game-1" })
   })
 
   it("getServerTime coerces the payload to a number", async () => {
-    setRpc("get_server_time", "1700000000000")
+    setApi("GET /time", { now: "1700000000000" })
     expect(await gameService.getServerTime()).toBe(1700000000000)
   })
 
   it("joinSession normalizes the returned snapshot", async () => {
-    setRpc("join_or_resume_session", makeSnapshot())
+    setApi("POST /sessions/join", makeSnapshot())
     const snapshot = await gameService.joinSession({
       inviteCode: "ABC123",
       displayName: "Ann",
@@ -255,8 +239,8 @@ describe("rpc wrappers", () => {
     expect(snapshot.game.questionCount).toBe(1)
   })
 
-  it("getInviteSessionSummary returns the rpc payload", async () => {
-    setRpc("get_invite_session_summary", {
+  it("getInviteSessionSummary returns the invite summary", async () => {
+    setApi("GET /invites/ABC123", {
       sessionId: "s-1",
       inviteCode: "ABC123",
       isJoinable: true,
@@ -265,9 +249,14 @@ describe("rpc wrappers", () => {
     expect(summary.isJoinable).toBe(true)
   })
 
-  it("treats a null invite lookup as an invalid code", async () => {
-    setRpc("get_invite_session_summary", null)
-    setRpc("join_or_resume_session", null)
+  it("treats an unknown invite as an invalid code", async () => {
+    const notFound = new ApiError(
+      404,
+      "invite_not_found",
+      "Invalid invite code",
+    )
+    setApiError("GET /invites/WRONG123", notFound)
+    setApiError("POST /sessions/join", notFound)
 
     const lookup = gameService.getInviteSessionSummary("WRONG123")
     await expect(lookup).rejects.toSatisfy(isInvalidInviteError)
@@ -280,11 +269,9 @@ describe("rpc wrappers", () => {
   })
 
   it("explains that a quiz in a live game cannot be saved", async () => {
-    setRpcError(
-      "save_game",
-      new Error(
-        "This quiz is in a live game. End the game before you save changes.",
-      ),
+    setApiError(
+      "PUT /games/game-1",
+      new ApiError(409, "quiz_in_live_game", "This quiz is in a live game."),
     )
     await expect(
       gameService.saveGame({
@@ -303,27 +290,23 @@ describe("rpc wrappers", () => {
   })
 
   it("explains that another window saved newer work", async () => {
-    setRpcError(
-      "save_game",
-      Object.assign(new Error("This quiz was changed in another window."), {
-        code: "PT409",
-      }),
+    setApiError(
+      "PUT /games/game-1",
+      new ApiError(409, "quiz_changed", "This quiz was changed."),
     )
     await expect(
       gameService.saveGame(makeGame(), { baseRevision: 1, editorId: "w" }),
     ).rejects.toMatchObject({ key: "gameBuilderView.conflictError" })
-    expect(mockCalls.rpc.at(-1)).toMatchObject({
-      name: "save_game",
-      params: { p_game_id: "game-1", p_base_revision: 1, p_editor_id: "w" },
+    expect(lastCall()?.init.json).toMatchObject({
+      baseRevision: 1,
+      editorId: "w",
     })
   })
 
   it("explains that an unfinished quiz cannot start a game", async () => {
-    setRpcError(
-      "create_live_session",
-      new Error(
-        "This quiz is not finished. Fill in every question before you start a game.",
-      ),
+    setApiError(
+      "POST /sessions",
+      new ApiError(409, "quiz_not_ready", "This quiz is not finished."),
     )
     await expect(gameService.startSession("game-1")).rejects.toMatchObject({
       key: "gameManageView.notReadyError",
@@ -331,84 +314,72 @@ describe("rpc wrappers", () => {
   })
 
   it("hostAdvanceSessionPhase passes the expected phase", async () => {
-    setRpc("host_advance_session_phase", null)
+    setApi("POST /sessions/s-1/advance", undefined)
     await gameService.hostAdvanceSessionPhase("s-1", "question_active")
-    expect(mockCalls.rpc.at(-1)).toMatchObject({
-      name: "host_advance_session_phase",
-      params: { p_session_id: "s-1", p_expected_phase: "question_active" },
-    })
+    expect(lastCall()?.init.json).toEqual({ expectedPhase: "question_active" })
   })
 
-  it("submitAnswer forwards ids and a client timestamp", async () => {
-    withTestPinia()
-    setRpc("submit_answer", null)
+  it("submitAnswer forwards the question and option", async () => {
+    setApi("POST /sessions/s-1/answer", undefined)
     await gameService.submitAnswer("s-1", "q-1", "o-1")
-    expect(mockCalls.rpc.at(-1)).toMatchObject({
-      name: "submit_answer",
-      params: { p_session_id: "s-1", p_question_id: "q-1", p_option_id: "o-1" },
+    expect(lastCall()?.init.json).toEqual({
+      questionId: "q-1",
+      optionId: "o-1",
     })
   })
 
-  it("propagates rpc errors", async () => {
-    setRpcError("create_live_session", new Error("rpc failed"))
+  it("propagates other errors", async () => {
+    setApiError("POST /sessions", new Error("request failed"))
     await expect(gameService.startSession("game-1")).rejects.toThrow(
-      "rpc failed",
+      "request failed",
     )
   })
 })
 
 describe("deleteGame", () => {
   it("moves the game to trash without deleting its media", async () => {
-    setRpc("move_game_to_trash", { trashed: true })
+    setApi("POST /games/game-1/trash", { trashed: true })
     const result = await gameService.deleteGame("game-1")
 
     expect(result.trashed).toBe(true)
-    expect(mockCalls.rpc.at(-1)).toMatchObject({
-      name: "move_game_to_trash",
-      params: { p_game_id: "game-1" },
-    })
-    expect(mockCalls.storage.some((c) => c.name === "remove")).toBe(false)
+    expect(apiCalls.map((call) => call.path)).toEqual(["/games/game-1/trash"])
   })
 
   it("restores a trashed game", async () => {
-    setRpc("restore_game_from_trash", { restored: true })
+    setApi("POST /games/game-1/restore", { restored: true })
     const result = await gameService.restoreGame("game-1")
     expect(result.restored).toBe(true)
   })
 })
 
 describe("uploadQuestionMedia", () => {
-  it("posts the file to the upload gate and presigns the stored path", async () => {
-    setFunctionResult("upload-question-media", {
-      data: { assetId: "asset-1", path: "assets/asset-1.mp3", kind: "audio" },
+  it("sends the file as the body and presigns the stored path", async () => {
+    setApi("PUT /media/upload", {
+      assetId: "asset-1",
+      path: "assets/asset-1.mp3",
+      kind: "audio",
     })
-    setFunctionResult("media-url", presigned(["assets/asset-1.mp3"]))
+    setApi("POST /media/urls", presigned(["assets/asset-1.mp3"]))
+    const file = new File(["x"], "a.mp3", { type: "audio/mpeg" })
 
-    const media = await gameService.uploadQuestionMedia(
-      new File(["x"], "a.mp3", { type: "audio/mpeg" }),
-    )
+    const media = await gameService.uploadQuestionMedia(file)
 
     expect(media).toMatchObject({
       kind: "audio",
       path: "assets/asset-1.mp3",
       publicUrl: "https://r2.example/assets/asset-1.mp3?signed",
     })
-    expect(mockCalls.storage.some((call) => call.name === "upload")).toBe(false)
+    expect(lastCall("PUT /media/upload")?.init.body).toBe(file)
   })
 
   it("surfaces the quota message the gate returns", async () => {
-    setFunctionResult("upload-question-media", {
-      error: Object.assign(new Error("Edge Function returned 409"), {
-        context: new Response(
-          JSON.stringify({
-            error: "Storage quota reached",
-            usedBytes: 524288000,
-            limitBytes: 524288000,
-          }),
-          { status: 409 },
-        ),
+    setApiError(
+      "PUT /media/upload",
+      new ApiError(409, "storage_quota_reached", "Storage quota reached", {
+        usedBytes: 524288000,
+        limitBytes: 524288000,
       }),
-    })
+    )
 
     await expect(
       gameService.uploadQuestionMedia(
@@ -420,19 +391,15 @@ describe("uploadQuestionMedia", () => {
 
 describe("deleteUploadedMedia", () => {
   it("marks the assets for the reaper instead of deleting objects", async () => {
-    setRpc("schedule_media_deletion", 1)
+    setApi("POST /media/schedule-deletion", { scheduled: 1 })
     await gameService.deleteUploadedMedia(["assets/a.png"])
 
-    expect(mockCalls.rpc.at(-1)).toMatchObject({
-      name: "schedule_media_deletion",
-      params: { p_paths: ["assets/a.png"] },
-    })
-    expect(mockCalls.storage.some((call) => call.name === "remove")).toBe(false)
+    expect(lastCall()?.init.json).toEqual({ paths: ["assets/a.png"] })
   })
 
   it("does nothing for an empty list", async () => {
     await gameService.deleteUploadedMedia([])
-    expect(mockCalls.rpc).toEqual([])
+    expect(apiCalls).toEqual([])
   })
 })
 
@@ -463,14 +430,10 @@ describe("isInvalidInviteError", () => {
     expect(isInvalidInviteError(new Error("Invalid invite code"))).toBe(true)
   })
 
-  it("matches a Postgres P0001 error object", () => {
+  it("matches the API's invite_not_found", () => {
     expect(
-      isInvalidInviteError({ code: "P0001", message: "Invalid invite code" }),
+      isInvalidInviteError(new ApiError(404, "invite_not_found", "Gone")),
     ).toBe(true)
-  })
-
-  it("matches a 400 status error", () => {
-    expect(isInvalidInviteError({ status: 400, message: "bad" })).toBe(true)
   })
 
   it("rejects unrelated errors and non-objects", () => {

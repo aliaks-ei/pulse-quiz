@@ -3,8 +3,11 @@ import { computed, watch, type Ref } from "vue"
 import { useSessionTimer } from "@/composables/useSessionTimer"
 import { useSessionStore } from "@/stores/session"
 
-// The host normally drives timed transitions. Stagger the backup requests so
-// a missing host cannot stall a room or make everyone lock the same row at once.
+// The session's Durable Object moves timed phases on its own alarm and pushes
+// the result over the socket. This is the safety net: one socket resync when
+// the push is late, or HTTP polling with backoff while the socket is down.
+const LATE_PUSH_MS = 1_500
+
 export function usePhaseDeadline(deadline: Ref<string | null>) {
   const store = useSessionStore()
   const { remainingMs } = useSessionTimer(deadline)
@@ -30,19 +33,18 @@ export function usePhaseDeadline(deadline: Ref<string | null>) {
         } catch {
           // The store surfaces sync failures.
         }
-        if (!cancelled && attempt < 5) {
+        if (!cancelled && attempt < 5 && store.realtimeStatus !== "connected") {
           timeout = setTimeout(
             () => void refresh(attempt + 1),
-            Math.min(125 * 2 ** attempt, 1000),
+            Math.min(250 * 2 ** attempt, 2_000),
           )
         }
       }
-      const backup =
-        store.viewerRole === "player" && store.realtimeStatus === "connected"
-      timeout = setTimeout(
-        () => void refresh(),
-        backup ? 150 + Math.random() * 150 : 0,
-      )
+      if (store.realtimeStatus === "connected") {
+        timeout = setTimeout(() => void store.resyncSession(), LATE_PUSH_MS)
+      } else {
+        timeout = setTimeout(() => void refresh(), 0)
+      }
     },
     { immediate: true },
   )

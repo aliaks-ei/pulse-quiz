@@ -26,8 +26,6 @@ export const beCoreMessages = {
     results: "Вынікі",
   },
   shell: {
-    previewOnly:
-      "Толькі прагляд. Дадайце ключы Supabase, каб гуляць па-сапраўднаму.",
     hostAccount: "Ваш акаўнт",
     signOut: "Выйсці",
     signingOut: "Выходзім...",

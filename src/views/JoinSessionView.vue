@@ -78,14 +78,14 @@ const showResumeHint = computed(
 )
 
 onMounted(async () => {
-  await authStore.ensureIdentity()
   playerStore.hydrateForInvite(inviteCode.value)
-  await loadPlayerAvatars()
   isLoadingInvite.value = true
   error.value = null
   isInviteUnavailable.value = false
 
   try {
+    await authStore.ensureIdentity()
+    await loadPlayerAvatars()
     inviteSummary.value = await gameService.getInviteSessionSummary(
       inviteCode.value,
     )
@@ -180,6 +180,7 @@ async function confirmAvatar() {
   avatarUploadError.value = null
 
   try {
+    await authStore.ensureIdentity()
     const asset = await gameService.uploadPlayerAvatar(file)
     playerStore.setAvatarUpload(asset, preview.value)
     preview.value = ""

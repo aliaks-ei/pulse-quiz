@@ -26,7 +26,6 @@ export const plCoreMessages = {
     results: "Wyniki",
   },
   shell: {
-    previewOnly: "Tylko podgląd. Dodaj klucze Supabase, aby grać naprawdę.",
     hostAccount: "Twoje konto",
     signOut: "Wyloguj się",
     signingOut: "Wylogowujemy...",
