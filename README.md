@@ -8,6 +8,16 @@ Put the questions on a shared screen. Friends and family can follow your invite 
 
 Build a picture round from your own photos, trim a video to the clue you want, or write a quick round of trivia. Set a timer or move on when everyone is ready.
 
+## See the game
+
+Select a screenshot to open it at full size. These screens use sample players and quizzes. The room code is for demonstration only.
+
+[![TV preview of a World Capitals question with four answer choices](docs/images/tv.jpg)](docs/images/tv.jpg)
+
+| Join from a phone                                                                         | See the final scores                                                             |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [![Lobby with a QR code and eight players](docs/images/lobby.jpg)](docs/images/lobby.jpg) | [![World Capitals scoreboard](docs/images/results.jpg)](docs/images/results.jpg) |
+
 ## Try a picture round
 
 Click the illustration to preview it at full size. Pick an answer before opening the reveal.
