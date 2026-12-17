@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy --env \"\"",
     "deploy:staging": "wrangler deploy --env staging",
     "types": "wrangler types",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "db:migrate:staging": "wrangler d1 migrations apply DB --env staging --remote",
+    "db:migrate:production": "wrangler d1 migrations apply DB --env \"\" --remote",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "logs": "wrangler tail"
   },

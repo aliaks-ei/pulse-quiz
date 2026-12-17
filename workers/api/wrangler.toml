@@ -5,13 +5,16 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 account_id = "c3dea21134295d105170f3662db71985"
-workers_dev = true
+# Production answers only on its own domain: Better Auth trusts one origin, so
+# a second URL for the same app could not sign anyone in.
+workers_dev = false
+routes = [{ pattern = "pulse-quiz.party", custom_domain = true }]
 # Per-version preview URLs would serve old builds against the live database.
 preview_urls = false
 
 # The public origin: Better Auth builds the Google redirect URI from it.
 [vars]
-BETTER_AUTH_URL = "https://pulse-quiz.aliaks-ei.workers.dev"
+BETTER_AUTH_URL = "https://pulse-quiz.party"
 # Media URLs are signed for this account's R2 endpoint and this bucket.
 QUESTION_MEDIA_BUCKET = "pulse-quiz-question-media"
 R2_ACCOUNT_ID = "c3dea21134295d105170f3662db71985"
@@ -55,6 +58,8 @@ new_sqlite_classes = ["LiveSession"]
 # copied quizzes point at the same keys, and staging never runs the reaper.
 [env.staging]
 name = "pulse-quiz-staging"
+workers_dev = true
+routes = []
 
 [env.staging.vars]
 BETTER_AUTH_URL = "https://pulse-quiz-staging.aliaks-ei.workers.dev"

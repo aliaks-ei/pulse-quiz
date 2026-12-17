@@ -299,16 +299,51 @@ copy.
      picture can be later while the browser opens its first R2 connection.
    - Still to do: the other hosts sign in with Google on staging and check
      their quiz lists.
-7. **Cutover.** Choose a time when no game is running:
-   1. Deploy a Netlify build that shows a maintenance notice.
-   2. Export, import and verify.
-   3. Deploy the Worker.
-   4. Run a smoke test.
-   5. Change `netlify.toml` to a 301 redirect for `/*` to the new URL.
+7. **Cutover** to `https://pulse-quiz.party`, a domain in this Cloudflare
+   account. The production Worker answers only there (`workers_dev = false`),
+   and `BETTER_AUTH_URL` is that origin. The old Netlify site,
+   `hb-trivia-quiz.netlify.app`, becomes a 301 redirect for every path
+   (`netlify.toml`), so old bookmarks and `/join/<code>` links keep working.
 
-   For the rollback, deploy the old Netlify build again. Supabase is still
-   intact, but data written on Cloudflare after the switch would need a
+   Before the day, once (both done on 2026-12-17):
+   - Google Cloud, the OAuth client staging uses: add the JavaScript origin
+     `https://pulse-quiz.party` and the redirect URI
+     `https://pulse-quiz.party/api/auth/callback/google`.
+   - Turnstile, the same widget: add the hostname `pulse-quiz.party`.
+
+   On the day, at a time when no game is running and nobody edits a quiz
+   (anything written to Supabase after the export is not copied):
+   1. `npm --prefix workers/api run db:migrate:production` (done on
+      2026-12-17: the schema is in place and the tables are empty).
+   2. `npm run migrate:export`, then `npm run migrate:import --
+migration-data/<stamp> --env production`, then `npm run migrate:verify
+-- migration-data/<stamp> --env production`. Production D1 is empty, so
+      no `--reset`.
+   3. Build with `VITE_APP_URL=https://pulse-quiz.party` and the Turnstile site
+      key, then `npm --prefix workers/api run deploy`. The first deploy creates
+      the Worker and attaches the domain.
+   4. Production secrets: `BETTER_AUTH_SECRET` (new, random),
+      `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TURNSTILE_SECRET_KEY`,
+      `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+   5. Smoke test on `https://pulse-quiz.party`: sign in with Google, see the
+      quiz list and its pictures, play one short game with a phone as a guest.
+   6. Merge the branch into `main`. Netlify builds the redirect-only
+      `netlify.toml` and starts sending the old URL to the new one.
+
+   The maintenance notice of the first plan is skipped: the family plays
+   occasionally, and the window is a few minutes.
+
+   For the rollback, before step 6 there is nothing to undo; after it, revert
+   the merge so Netlify serves the old app on Supabase again. Supabase is
+   still intact, but data written on Cloudflare after the switch would need a
    manual copy back.
+
+   Done on 2026-12-17. Export `2026-12-17T10-16-16.603Z` verified on all 21
+   tables and 317 R2 objects. On `pulse-quiz.party`, Google sign-in found the
+   existing host, a phone joined as a guest through Turnstile, and a
+   three-question game with a picture finished and was saved. Set every
+   secret from a file or the prompt: a value piped into `wrangler secret put`
+   was stored empty once and broke Google sign-in with a 500.
 
 8. **Decommission after 30 days.**
    - Download a final `pg_dump` and keep it outside the repo.
