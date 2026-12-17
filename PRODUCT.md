@@ -31,7 +31,7 @@ Pulse Quiz lets one person show a quiz on a shared screen (TV or laptop) while e
 
 - Quizzes have sections, four-choice questions with one right answer, timers, points, media, and translations (en, pl, ru, be).
 - Room codes are 8 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I, O, 0, 1).
-- Game integrity (answers, scoring, advancing) is enforced in Supabase RPCs, not the client.
+- Game integrity (answers, scoring, advancing) is enforced by the Cloudflare Worker and the live session Durable Object.
 - The UI still shows the old name "Homebase Trivia"; the product is now called Pulse Quiz.
 
 ## Product Principles
