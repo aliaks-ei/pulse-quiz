@@ -10,9 +10,6 @@ npm run test
 npm run build
 ```
 
-Schema, Storage policy, and Edge Function changes must include their matching Supabase migration/source updates and a short verification note. Never commit production credentials, real participant data, personal photographs, or build artifacts.
+Commit every D1 schema change in [workers/api/migrations](workers/api/migrations), including exploratory changes. Include verification notes for changes to the Worker, Durable Objects or R2 access. Keep the mock backend in sync with API changes.
 
-All schema changes, including exploratory work, must be captured in a committed
-Supabase migration rather than applied only through the Dashboard SQL editor.
-The `Database` GitHub Actions workflow enforces this rule by rebuilding the
-database from migrations and asserting the production schema invariants.
+Never commit production credentials, real participant data, personal photographs, or build artifacts.

@@ -43,7 +43,6 @@ Run `npm run type-check`, `npm run lint`, and `npm run format` after code change
 - [`src/assets/main.css`](src/assets/main.css): global theme tokens and shared utility classes
 - [`src/lib/liveGame.ts`](src/lib/liveGame.ts): the live game rules, run by the `LiveSession` Durable Object
 - [`workers/api`](workers/api): the Worker: routes, Better Auth, the `LiveSession` Durable Object, nightly jobs, D1 migrations and its own Vitest suite
-- [`supabase`](supabase): the old Supabase backend, kept until the cutover is done (see [`docs/cloudflare-migration.md`](docs/cloudflare-migration.md))
 - [`scripts`](scripts): one-shot maintenance scripts run with a service-role key
 - [`workers/media-reaper`](workers/media-reaper): Cloudflare Cron Trigger that deletes R2 objects the retention jobs marked
 

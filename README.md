@@ -1,15 +1,35 @@
 # Pulse Quiz
 
-Pulse Quiz is a realtime multiplayer trivia app. Hosts create and run quizzes,
-then players join a live room with an invite link or room code. The app is built
-with Vue 3, TypeScript, Vite, Pinia and Tailwind CSS, and runs on one
-Cloudflare Worker with D1, R2 and Durable Objects.
+[![Pulse Quiz — questions on the TV, answers on your phones](public/pulse-quiz.jpg)](https://pulse-quiz.party/)
 
-## What it does
+**[Host a quiz night](https://pulse-quiz.party/)** · [Join a game](https://pulse-quiz.party/join)
 
-- Create multilingual quizzes with sections, media, configurable scoring, and timed or host-controlled progression.
-- Run a live multiplayer room with guest player joins, presence, resume, scoring, round summaries, and final results.
-- Use supplied avatar presets or upload a private avatar for the current room.
+Put the questions on a shared screen. Friends and family can follow your invite link or enter a room code and play as guests on their phones.
+
+Build a picture round from your own photos, trim a video to the clue you want, or write a quick round of trivia. Set a timer or move on when everyone is ready.
+
+## See the game
+
+Select a screenshot to open it at full size. These screens use sample players and quizzes. The room code is for demonstration only.
+
+[![TV preview of a World Capitals question with four answer choices](docs/images/tv.jpg)](docs/images/tv.jpg)
+
+| Join from a phone                                                                         | See the final scores                                                             |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [![Lobby with a QR code and eight players](docs/images/lobby.jpg)](docs/images/lobby.jpg) | [![World Capitals scoreboard](docs/images/results.jpg)](docs/images/results.jpg) |
+
+## Try a picture round
+
+Click the illustration to preview it at full size. Pick an answer before opening the reveal.
+
+[![Picture round asking what the fox is holding](docs/images/question.jpg)](docs/images/question.jpg)
+
+<details>
+<summary>Reveal the answer</summary>
+
+[![B — the fox is holding a magnifying glass](docs/images/answer.jpg)](docs/images/answer.jpg)
+
+</details>
 
 ## Architecture
 
@@ -21,7 +41,7 @@ Vue browser ── /api (Hono) ── Better Auth (Google + guests) ── D1
      └── WebSocket /api/sessions/:id/socket ── LiveSession Durable Object ── D1
 ```
 
-The game rules live in [`src/lib/liveGame.ts`](src/lib/liveGame.ts), shared by the Durable Object and the client tests. See [`docs/cloudflare-migration.md`](docs/cloudflare-migration.md) for the move from Supabase.
+The game rules live in [`src/lib/liveGame.ts`](src/lib/liveGame.ts), shared by the Durable Object and the client tests. See [`docs/cloudflare-migration.md`](docs/cloudflare-migration.md) for Cloudflare cutover and verification notes.
 
 ## Prerequisites
 
