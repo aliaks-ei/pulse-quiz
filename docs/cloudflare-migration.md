@@ -288,8 +288,17 @@ copy.
      Turnstile check before they open: `/join` and `/join/:code` mint the
      guest in the background, and the pages wait for it before their first
      API call.
-   - Still to check: the hosts' own Google sign-ins and quiz counts, and why a
-     question's picture shows a moment after its text.
+   - Staging D1 has the plan's quiz counts per host (6, 3, 3, 1, 1). Four
+     hosts have a Google `account` row; the email-only host has a verified
+     Gmail and links on its first Google sign-in.
+   - A phone reloaded in the middle of questions 3 and 4 came back to the
+     same question, answered, and kept its score.
+   - Question pictures: the snapshot arrives about 460 ms before the question
+     opens; signing takes about 130 ms and the R2 download about 300 ms, so
+     the picture is on screen just before the question opens. A first
+     picture can be later while the browser opens its first R2 connection.
+   - Still to do: the other hosts sign in with Google on staging and check
+     their quiz lists.
 7. **Cutover.** Choose a time when no game is running:
    1. Deploy a Netlify build that shows a maintenance notice.
    2. Export, import and verify.
