@@ -9,10 +9,6 @@ type Row = Record<string, unknown>
 
 const SUPPORTED_LOCALES = ["en", "ru", "be", "pl"] as const
 
-// A host still counts as present for this long after their last heartbeat,
-// as in the Postgres status functions. Phase 4 replaces this with the socket.
-const HOST_PRESENCE_MS = 20_000
-
 const toBool = (value: unknown) =>
   value === null || value === undefined ? null : Boolean(value)
 
@@ -144,6 +140,14 @@ const IS_READY = `
       AND NOT EXISTS (SELECT 1 FROM questions q WHERE q.section_id = s.id)
   )`
 
+export async function isGameReady(db: D1Database, gameId: string) {
+  const row = await db
+    .prepare(`SELECT (${IS_READY}) AS ready FROM games g WHERE g.id = ?1`)
+    .bind(gameId)
+    .first<{ ready: number }>()
+  return Boolean(row?.ready)
+}
+
 // One live game per quiz at most (live_sessions_one_active_per_game_idx), so
 // a plain join finds it.
 const STATUS_COLUMNS = `
@@ -158,7 +162,8 @@ const STATUS_COLUMNS = `
     SELECT count(*) FROM session_players sp
     WHERE sp.session_id = ls.id AND sp.role = 'player'
   ) END AS active_player_count,
-  (SELECT hp.is_connected = 1 AND hp.last_seen_at >= ?1
+  -- The LiveSession object sets is_connected while the host's socket is open.
+  (SELECT hp.is_connected = 1
    FROM session_players hp WHERE hp.id = ls.host_player_id
   ) AS active_host_connected,
   ls.updated_at AS active_session_updated_at,
@@ -177,9 +182,6 @@ function normalizeStatus(row: Row): Row {
   }
 }
 
-const presenceCutoff = () =>
-  new Date(Date.now() - HOST_PRESENCE_MS).toISOString()
-
 export async function listGameStatuses(
   db: D1Database,
   ownerId: string,
@@ -188,11 +190,11 @@ export async function listGameStatuses(
   const { results } = await db
     .prepare(
       `SELECT ${STATUS_COLUMNS} ${STATUS_FROM}
-       WHERE g.owner_id = ?2 AND g.deleted_at IS NULL
+       WHERE g.owner_id = ?1 AND g.deleted_at IS NULL
        ORDER BY g.updated_at DESC, g.created_at DESC
-       LIMIT ?3 OFFSET ?4`,
+       LIMIT ?2 OFFSET ?3`,
     )
-    .bind(presenceCutoff(), ownerId, page.limit, page.offset)
+    .bind(ownerId, page.limit, page.offset)
     .all<Row>()
   return results.map(normalizeStatus)
 }
@@ -206,9 +208,9 @@ export async function getGameStatus(
   const row = await db
     .prepare(
       `SELECT ${STATUS_COLUMNS} ${STATUS_FROM}
-       WHERE g.owner_id = ?2 AND g.id = ?3`,
+       WHERE g.owner_id = ?1 AND g.id = ?2`,
     )
-    .bind(presenceCutoff(), ownerId, gameId)
+    .bind(ownerId, gameId)
     .first<Row>()
   return row ? normalizeStatus(row) : null
 }

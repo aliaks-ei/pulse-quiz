@@ -4,6 +4,7 @@ import { getAuth } from "./auth"
 import { runNightly } from "./crons"
 import { handleError } from "./http"
 import { library } from "./library/routes"
+import { live } from "./live/routes"
 import { media } from "./media/routes"
 import type { AppEnv } from "./session"
 
@@ -22,6 +23,7 @@ app.on(["GET", "POST"], "/auth/*", (c) => getAuth(c.env).handler(c.req.raw))
 
 app.route("/", media)
 app.route("/", library)
+app.route("/", live)
 
 export default {
   fetch: app.fetch,

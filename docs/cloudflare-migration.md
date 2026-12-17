@@ -208,9 +208,38 @@ copy.
      the production bucket. Remove the old `pulse-quiz-media-reaper` Worker
      in phase 8.
    - Secrets: `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` sign media URLs.
-4. **Live games.** The `LiveSession` Durable Object, the shared rules module,
-   and the WebSocket client.
-5. **Frontend switch and mock mode.** Docs and CI.
+4. **Live games (done).**
+   - `src/lib/liveGame.ts` holds the game rules: a port of the Postgres phase
+     machine, the session RPCs and the snapshot with its redaction. It has no
+     imports, so the Worker compiles it too. The mock imports
+     `revealedThrough` now, and moves to the whole module in phase 5.
+   - `workers/api/src/liveSession.ts` is the `LiveSession` object. It keeps
+     the game in its own storage, sends each viewer their snapshot over the
+     socket after every change, and ends timed phases with an alarm. Clients
+     send `ping` every 20 seconds; the runtime answers `pong` without waking
+     the object, and a socket that stops pinging stops counting as connected.
+     A session copied from Supabase loads from D1 the first time.
+   - It writes back to D1 in order: the session row at every phase change,
+     player rows when they join, score or connect, the answers once each
+     question is revealed, and `session_results` at the end.
+   - Routes (`workers/api/src/live/routes.ts`): `POST /api/sessions`,
+     `GET /api/invites/:code` (12 lookups a minute), `POST /api/sessions/join`,
+     `GET /api/sessions/:id`, `GET /api/sessions/:id/socket`,
+     `POST /api/sessions/:id/{start,advance,pause,resume,answer,cancel}`,
+     `GET /api/time`.
+   - Two rule changes from Postgres. The round summary leaves out the current
+     question until its answer is shown, because Postgres showed players early
+     who answered right; the mock has the same fix. `submit_answer` takes no
+     client timestamp: Postgres's own phase sync closed the question first,
+     so that check never ran.
+   - The library shows the host as connected while their socket is open, in
+     place of the 20-second heartbeat window.
+   - On staging, a three-question game ran on its timers alone. Every phase
+     arrived within 0.1 s of its deadline, each snapshot was under 3 KB, and
+     D1 had the finished session and its results.
+5. **Frontend switch and mock mode.** Docs and CI. The app's realtime client
+   becomes one socket per viewer that receives `{ type: "snapshot",
+serverTime, snapshot }` or `{ type: "ended" }` and pings every 20 seconds.
 6. **Staging rehearsal.** Copy production data to staging again. Each host
    signs in with Google and checks their quiz list. Play one full game on 3 or
    more devices, including a reload in the middle of the game and a pause and

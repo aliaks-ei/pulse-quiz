@@ -9,6 +9,8 @@ import type {
 } from "@/types/dbRows"
 import { isAvatarKey, type MediaKind, type SessionPhase } from "@/types/domain"
 
+import { revealedThrough } from "@/lib/liveGame"
+
 import { currentUser } from "@/mocks/auth"
 import {
   db,
@@ -560,6 +562,12 @@ function leaderboardOf(session: MockSession) {
 }
 
 function roundSummaryOf(session: MockSession) {
+  // The current question counts once its answer is shown, as on the server.
+  const questions = orderedQuestions(gameOf(session))
+  const through = revealedThrough(session, questions.length)
+  const revealed = new Set(
+    questions.filter((q) => q.position <= through).map((q) => q.id),
+  )
   return playersOf(session)
     .filter((player) => player.role === "player")
     .map((player) => ({
@@ -569,7 +577,8 @@ function roundSummaryOf(session: MockSession) {
           (answer) =>
             answer.player_id === player.id &&
             answer.session_id === session.id &&
-            answer.part_index === session.part_index,
+            answer.part_index === session.part_index &&
+            revealed.has(answer.question_id),
         )
         .reduce((sum, answer) => sum + answer.awarded_points, 0),
     }))
