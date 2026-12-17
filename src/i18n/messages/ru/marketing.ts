@@ -16,29 +16,8 @@ export const ruMarketingMessages = {
   authView: {
     title: "Войдите, чтобы создавать квизы",
     body: "Игрокам аккаунт не нужен. Они могут войти в игру по коду или ссылке.",
-    emailLabel: "Ваша электронная почта",
-    emailHint: "Например: name{'@'}gmail.com",
-    sendEmailLink: "Прислать код на почту",
-    sendingLink: "Отправляем...",
-    noPassword: "Мы пришлём код на почту. Пароль не нужен.",
-    or: "или",
     continueWithGoogle: "Войти через Google",
     openingGoogle: "Открываем Google...",
-    checkTitle: "Проверьте почту",
-    checkBody:
-      "Мы отправили код на {email}. Письмо можно открыть на любом телефоне или компьютере.",
-    codeLabel: "Введите код из письма",
-    signIn: "Войти",
-    signingIn: "Входим...",
-    spamHint:
-      "Письмо может идти минуту. Если его нет, загляните в папку «Спам». Письмо приходит от Pulse Quiz.",
-    linkAlternative: "В письме также есть кнопка «Войти в Pulse Quiz».",
-    sendAgain: "Прислать новый код",
-    useDifferentEmail: "Указать другую почту",
-    codeError:
-      "Код не подошёл. Проверьте письмо и введите код ещё раз или запросите новый.",
-    sendLinkError:
-      "Не удалось отправить письмо. Проверьте адрес и попробуйте снова.",
     googleError: "Вход через Google не запустился. Попробуйте снова.",
   },
   authCallbackView: {
@@ -47,7 +26,7 @@ export const ruMarketingMessages = {
     errorTitle: "Не удалось войти",
     pendingBody: "Это займёт несколько секунд.",
     fallbackError:
-      "Ссылка для входа не сработала. Вернитесь и запросите новый код.",
+      "Вход через Google не завершился. Вернитесь назад и попробуйте снова.",
   },
   joinLandingView: {
     legacy: "У меня старый код из 6 символов",

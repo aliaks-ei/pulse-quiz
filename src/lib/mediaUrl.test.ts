@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/services/supabase", async () => {
-  const mod = await import("@/test/mock-supabase")
-  return { supabase: mod.supabaseMock, isSupabaseConfigured: true }
-})
+vi.mock(
+  "@/services/api",
+  async () => (await import("@/test/mock-api")).apiModule,
+)
 
 import {
   clearMediaUrlCache,
@@ -12,38 +12,31 @@ import {
   resolveMediaUrl,
   resolveMediaUrls,
 } from "@/lib/mediaUrl"
-import {
-  mockCalls,
-  resetMockSupabase,
-  setFunctionResult,
-  setStoragePublicUrl,
-} from "@/test/mock-supabase"
+import { apiCalls, resetMockApi, setApi, setApiError } from "@/test/mock-api"
 
-function functionCalls() {
-  return mockCalls.storage.filter((call) => call.name === "function")
+const URLS = "POST /media/urls"
+
+function urlCalls() {
+  return apiCalls.filter((call) => call.path === "/media/urls")
 }
 
 const TWO_HOURS_S = 2 * 60 * 60
 
-function issued(paths: string[], legacy: string[] = []) {
+function issued(paths: string[]) {
   const expiresAt = Math.floor(Date.now() / 1000) + TWO_HOURS_S
   return {
-    data: {
-      urls: Object.fromEntries(
-        paths.map((path) => [
-          path,
-          { url: `https://r2.example/${path}?signed`, expiresAt },
-        ]),
-      ),
-      legacy,
-    },
-    error: null,
+    urls: Object.fromEntries(
+      paths.map((path) => [
+        path,
+        { url: `https://r2.example/${path}?signed`, expiresAt },
+      ]),
+    ),
   }
 }
 
 describe("resolveMediaUrls", () => {
   beforeEach(() => {
-    resetMockSupabase()
+    resetMockApi()
     clearMediaUrlCache()
     vi.spyOn(console, "warn").mockImplementation(() => undefined)
   })
@@ -54,7 +47,7 @@ describe("resolveMediaUrls", () => {
   })
 
   it("returns presigned URLs for a batch", async () => {
-    setFunctionResult("media-url", issued(["assets/a.webp", "assets/b.mp4"]))
+    setApi(URLS, issued(["assets/a.webp", "assets/b.mp4"]))
 
     const resolved = await resolveMediaUrls(["assets/a.webp", "assets/b.mp4"])
 
@@ -66,38 +59,30 @@ describe("resolveMediaUrls", () => {
     )
   })
 
-  it("passes the session id through to the function", async () => {
-    setFunctionResult("media-url", issued(["assets/a.webp"]))
+  it("passes the session id through to the API", async () => {
+    setApi(URLS, issued(["assets/a.webp"]))
 
     await resolveMediaUrls(["assets/a.webp"], { sessionId: "session-1" })
 
-    expect(functionCalls()).toEqual([
-      {
-        name: "function",
-        params: {
-          name: "media-url",
-          options: {
-            body: { paths: ["assets/a.webp"], sessionId: "session-1" },
-          },
-        },
-      },
+    expect(urlCalls().map((call) => call.init.json)).toEqual([
+      { paths: ["assets/a.webp"], sessionId: "session-1" },
     ])
   })
 
-  it("serves a cached URL without calling the function again", async () => {
-    setFunctionResult("media-url", issued(["assets/a.webp"]))
+  it("serves a cached URL without calling the API again", async () => {
+    setApi(URLS, issued(["assets/a.webp"]))
 
     await resolveMediaUrls(["assets/a.webp"])
     await resolveMediaUrls(["assets/a.webp"])
 
-    expect(functionCalls()).toHaveLength(1)
+    expect(urlCalls()).toHaveLength(1)
     expect(getCachedMediaUrl("assets/a.webp")).toBe(
       "https://r2.example/assets/a.webp?signed",
     )
   })
 
   it("shares one request between concurrent callers", async () => {
-    setFunctionResult("media-url", issued(["assets/a.webp"]))
+    setApi(URLS, issued(["assets/a.webp"]))
 
     const [first, second] = await Promise.all([
       resolveMediaUrl("assets/a.webp"),
@@ -105,74 +90,57 @@ describe("resolveMediaUrls", () => {
     ])
 
     expect(first).toBe(second)
-    expect(functionCalls()).toHaveLength(1)
+    expect(urlCalls()).toHaveLength(1)
   })
 
   it("evicts a URL five minutes before it expires", async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-08-27T10:00:00Z"))
-    setFunctionResult("media-url", issued(["assets/a.webp"]))
+    setApi(URLS, issued(["assets/a.webp"]))
 
     await resolveMediaUrls(["assets/a.webp"])
     vi.setSystemTime(new Date("2026-08-27T11:56:00Z"))
     expect(getCachedMediaUrl("assets/a.webp")).toBeNull()
 
     await resolveMediaUrls(["assets/a.webp"])
-    expect(functionCalls()).toHaveLength(2)
+    expect(urlCalls()).toHaveLength(2)
   })
 
-  it("falls back to the legacy public URL for an unmigrated asset", async () => {
-    setStoragePublicUrl("https://supabase.example/legacy.webp")
-    setFunctionResult("media-url", {
-      data: { urls: {}, legacy: ["legacy.webp"] },
-      error: null,
-    })
+  it("leaves out a path the API did not sign", async () => {
+    setApi(URLS, { urls: {} })
 
-    const resolved = await resolveMediaUrls(["legacy.webp"])
+    const resolved = await resolveMediaUrls(["assets/gone.webp"])
 
-    expect(resolved.get("legacy.webp")).toBe(
-      "https://supabase.example/legacy.webp",
-    )
-    expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining("asset not migrated"),
-    )
+    expect(resolved.has("assets/gone.webp")).toBe(false)
+    expect(getCachedMediaUrl("assets/gone.webp")).toBeNull()
   })
 
-  it("falls back without caching when the function fails", async () => {
-    setStoragePublicUrl("https://supabase.example/legacy.webp")
-    setFunctionResult("media-url", {
-      data: null,
-      error: new Error("function is down"),
-    })
+  it("asks again after the API failed", async () => {
+    setApiError(URLS, new Error("api is down"))
+    expect((await resolveMediaUrls(["assets/a.webp"])).size).toBe(0)
+    expect(console.warn).toHaveBeenCalled()
 
-    const resolved = await resolveMediaUrls(["legacy.webp"])
-
-    expect(resolved.get("legacy.webp")).toBe(
-      "https://supabase.example/legacy.webp",
+    setApi(URLS, issued(["assets/a.webp"]))
+    await expect(resolveMediaUrl("assets/a.webp")).resolves.toBe(
+      "https://r2.example/assets/a.webp?signed",
     )
-    expect(getCachedMediaUrl("legacy.webp")).toBeNull()
-    expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining("function is down"),
-    )
+    expect(urlCalls()).toHaveLength(2)
   })
 
   it("mints a new URL when the cached one stopped loading", async () => {
-    setFunctionResult("media-url", issued(["assets/a.webp"]))
+    setApi(URLS, issued(["assets/a.webp"]))
     await resolveMediaUrls(["assets/a.webp"])
 
     const expiresAt = Math.floor(Date.now() / 1000) + TWO_HOURS_S
-    setFunctionResult("media-url", {
-      data: {
-        urls: {
-          "assets/a.webp": { url: "https://r2.example/fresh", expiresAt },
-        },
+    setApi(URLS, {
+      urls: {
+        "assets/a.webp": { url: "https://r2.example/fresh", expiresAt },
       },
-      error: null,
     })
 
     await expect(refreshMediaUrl("assets/a.webp")).resolves.toBe(
       "https://r2.example/fresh",
     )
-    expect(functionCalls()).toHaveLength(2)
+    expect(urlCalls()).toHaveLength(2)
   })
 })

@@ -274,42 +274,6 @@ function beginQuestion(session: MockSession, questionIndex: number) {
     paused_at: null,
     pause_remaining_ms: null,
   })
-
-  const media = question.media ? { ...question.media } : null
-  delete media?.publicUrl
-
-  pendingChanges.push({
-    kind: "broadcast",
-    topic: `quiz-question:${session.id}`,
-    event: "question",
-    payload: {
-      sessionId: session.id,
-      revision: session.phase_revision,
-      startedAt: session.question_started_at,
-      endsAt: session.question_ends_at,
-      updatedAt: session.updated_at,
-      partIndex: session.part_index,
-      partCount: session.part_count,
-      partStart: session.current_part_start_index,
-      partEnd: session.current_part_end_index,
-      sectionTitle: part?.title ?? null,
-      question: {
-        id: question.id,
-        sectionId: question.section_id,
-        position: question.position,
-        prompt: question.prompt,
-        promptI18n: question.prompt_i18n ?? {},
-        durationSeconds: question.duration_seconds,
-        points: question.points,
-        media,
-        options: question.options.map((option) => ({
-          id: option.id,
-          text: option.text,
-          textI18n: option.text_i18n ?? {},
-        })),
-      },
-    },
-  })
 }
 
 function beginAnswerTransition(session: MockSession) {

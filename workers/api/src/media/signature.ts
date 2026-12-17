@@ -169,3 +169,44 @@ export function readWebpDimensions(bytes: Uint8Array) {
 
   return null
 }
+
+// Start-of-frame markers carry the size. C4 (DHT), C8 (JPG) and CC (DAC) sit
+// in the same range but are not frames.
+function isStartOfFrame(marker: number) {
+  return (
+    marker >= 0xc0 &&
+    marker <= 0xcf &&
+    marker !== 0xc4 &&
+    marker !== 0xc8 &&
+    marker !== 0xcc
+  )
+}
+
+/** Width and height from a JPEG's first start-of-frame segment. */
+export function readJpegDimensions(bytes: Uint8Array) {
+  if (!startsWith(bytes, [0xff, 0xd8, 0xff])) return null
+
+  for (let offset = 2; offset + 4 <= bytes.length; ) {
+    if (bytes[offset] !== 0xff) return null
+    const marker = bytes[offset + 1]
+    if (marker === 0xff) {
+      offset += 1
+      continue
+    }
+    // Image data starts here: a file with no frame header before it is broken.
+    if (marker === 0xda || marker === 0xd9) return null
+
+    const length = (bytes[offset + 2] << 8) | bytes[offset + 3]
+    if (length < 2) return null
+    if (isStartOfFrame(marker)) {
+      if (offset + 9 > bytes.length) return null
+      return {
+        height: (bytes[offset + 5] << 8) | bytes[offset + 6],
+        width: (bytes[offset + 7] << 8) | bytes[offset + 8],
+      }
+    }
+    offset += 2 + length
+  }
+
+  return null
+}

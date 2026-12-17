@@ -22,17 +22,24 @@ export function validateAvatarSourceFile(file: File) {
   }
 }
 
-function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+function encode(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob)
         else reject(new Error("Could not prepare this avatar image."))
       },
-      "image/webp",
+      type,
       0.86,
     )
   })
+}
+
+// Safari cannot encode WebP and hands back a PNG instead, which the API
+// refuses. JPEG is the fallback every browser can make.
+async function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  const webp = await encode(canvas, "image/webp")
+  return webp.type === "image/webp" ? webp : encode(canvas, "image/jpeg")
 }
 
 export async function normalizeAvatarImage(file: File): Promise<File> {
@@ -80,7 +87,10 @@ export async function normalizeAvatarImage(file: File): Promise<File> {
       )
     }
 
-    return new File([normalized], "avatar.webp", { type: "image/webp" })
+    const extension = normalized.type === "image/webp" ? "webp" : "jpg"
+    return new File([normalized], `avatar.${extension}`, {
+      type: normalized.type,
+    })
   } finally {
     URL.revokeObjectURL(sourceUrl)
   }

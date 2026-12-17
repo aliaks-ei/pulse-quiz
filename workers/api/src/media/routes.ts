@@ -7,6 +7,7 @@ import { getEntitlements } from "../library/read"
 import { requireHost, requireUser, type AppEnv } from "../session"
 import {
   detectMediaSignature,
+  readJpegDimensions,
   readWebpDimensions,
   type MediaKind,
 } from "./signature"
@@ -361,8 +362,20 @@ const RESERVE_AVATAR = `
       AND status <> 'scheduled_for_deletion'
   ) < ${MAX_AVATARS_PER_USER}`
 
-function hasSafeDimensions(bytes: Uint8Array) {
-  const size = readWebpDimensions(bytes)
+// Safari cannot encode WebP from a canvas, so iPhones send JPEG instead.
+const AVATAR_TYPES = {
+  "image/webp": { extension: "webp", readDimensions: readWebpDimensions },
+  "image/jpeg": { extension: "jpg", readDimensions: readJpegDimensions },
+} as const
+
+type AvatarType = keyof typeof AVATAR_TYPES
+
+function isAvatarType(type: string | null): type is AvatarType {
+  return type !== null && Object.hasOwn(AVATAR_TYPES, type)
+}
+
+function hasSafeDimensions(bytes: Uint8Array, type: AvatarType) {
+  const size = AVATAR_TYPES[type].readDimensions(bytes)
   return (
     size !== null &&
     size.width > 0 &&
@@ -376,17 +389,18 @@ function hasSafeDimensions(bytes: Uint8Array) {
 media.post("/avatars", requireUser, async (c) => {
   const request = c.req.raw
   contentLength(request, MAX_AVATAR_BYTES, "1 MB")
-  if (request.headers.get("content-type") !== "image/webp") {
+  const type = request.headers.get("content-type")
+  if (!isAvatarType(type)) {
     throw new ApiError(
       400,
       "invalid_avatar",
-      "Avatar must be a WebP image of 1 MB or less",
+      "Avatar must be a WebP or JPEG image of 1 MB or less",
     )
   }
 
   const bytes = new Uint8Array(await request.arrayBuffer())
   if (bytes.byteLength > MAX_AVATAR_BYTES) throw tooLarge("1 MB")
-  if (!hasSafeDimensions(bytes)) {
+  if (!hasSafeDimensions(bytes, type)) {
     throw new ApiError(
       400,
       "invalid_avatar",
@@ -395,7 +409,7 @@ media.post("/avatars", requireUser, async (c) => {
   }
 
   const id = crypto.randomUUID()
-  const objectPath = `avatars/${id}.webp`
+  const objectPath = `avatars/${id}.${AVATAR_TYPES[type].extension}`
   const reserved = await c.env.DB.prepare(RESERVE_AVATAR)
     .bind(id, c.get("user").id, objectPath, nowIso())
     .run()
@@ -410,7 +424,7 @@ media.post("/avatars", requireUser, async (c) => {
   try {
     await c.env.QUESTION_MEDIA.put(objectPath, bytes, {
       httpMetadata: {
-        contentType: "image/webp",
+        contentType: type,
         cacheControl: "public, max-age=31536000, immutable",
       },
     })

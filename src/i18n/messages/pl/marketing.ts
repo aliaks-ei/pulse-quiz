@@ -16,30 +16,8 @@ export const plMarketingMessages = {
   authView: {
     title: "Zaloguj się, aby tworzyć quizy",
     body: "Gracze nie muszą się logować. Potrzebują tylko kodu gry.",
-    emailLabel: "Twój adres e-mail",
-    emailHint: "Na przykład: name{'@'}gmail.com",
-    sendEmailLink: "Wyślij mi kod",
-    sendingLink: "Wysyłamy...",
-    noPassword: "Wyślemy Ci kod e-mailem. Hasło nie jest potrzebne.",
-    or: "lub",
     continueWithGoogle: "Zaloguj się przez Google",
     openingGoogle: "Otwieramy Google...",
-    checkTitle: "Sprawdź pocztę",
-    checkBody:
-      "Wysłaliśmy kod na adres {email}. Wiadomość możesz otworzyć na dowolnym telefonie lub komputerze.",
-    codeLabel: "Wpisz kod z wiadomości",
-    signIn: "Zaloguj się",
-    signingIn: "Logujemy...",
-    spamHint:
-      "Wiadomość może przyjść po minucie. Jeśli jej nie widzisz, zajrzyj do folderu „Spam”. Nadawca to Pulse Quiz.",
-    linkAlternative:
-      "W wiadomości jest też przycisk logowania. Przycisk działa tylko na tym komputerze.",
-    sendAgain: "Wyślij nowy kod",
-    useDifferentEmail: "Użyj innego adresu",
-    codeError:
-      "Ten kod nie zadziałał. Sprawdź wiadomość i wpisz kod jeszcze raz albo poproś o nowy.",
-    sendLinkError:
-      "Nie udało się wysłać wiadomości. Sprawdź adres i spróbuj ponownie.",
     googleError: "Logowanie przez Google nie ruszyło. Spróbuj ponownie.",
   },
   authCallbackView: {
@@ -47,7 +25,8 @@ export const plMarketingMessages = {
     pendingTitle: "Logujemy...",
     errorTitle: "Nie udało się zalogować",
     pendingBody: "To potrwa kilka sekund.",
-    fallbackError: "Link do logowania nie zadziałał. Wróć i poproś o nowy kod.",
+    fallbackError:
+      "Logowanie przez Google nie zostało ukończone. Wróć i spróbuj ponownie.",
   },
   joinLandingView: {
     legacy: "Mam starszy kod z 6 znaków",

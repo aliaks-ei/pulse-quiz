@@ -186,7 +186,7 @@ async function submitAnswer(optionId: string) {
       () => gameService.submitAnswer(sessionId, questionId, optionId),
       { retries: 2, baseMs: 250, maxMs: 1_000 },
     )
-    void sessionStore.refreshSession()
+    void sessionStore.syncAfterAction()
   } catch (error) {
     actionError.value = getUserFacingError(error, "playView.submitAnswerError")
     selectedOptionId.value = sessionStore.snapshot?.submittedOptionId ?? null
@@ -207,7 +207,7 @@ async function runHostAction(
 
   try {
     await action(sessionStore.session.id)
-    await sessionStore.refreshSession()
+    await sessionStore.syncAfterAction()
   } catch (error) {
     actionError.value = getUserFacingError(error, errorKey)
   } finally {

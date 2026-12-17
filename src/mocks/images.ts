@@ -2,7 +2,7 @@
 // corner triangles, the dashed safe area and the centre ring show at a glance
 // whether a layout crops, letterboxes or stretches a picture.
 
-import type { AvatarKey, QuestionMedia } from "@/types/domain"
+import type { QuestionMedia } from "@/types/domain"
 
 export interface MockImageSpec {
   width: number
@@ -118,33 +118,6 @@ export function missingImageUrl(path: string) {
       hue: 220,
     }).replace("1200 × 900", safePath),
   )
-}
-
-const avatarFaces: Record<AvatarKey, { emoji: string; hue: number }> = {
-  "avatar-01": { emoji: "🤖", hue: 210 },
-  "avatar-02": { emoji: "🍄", hue: 0 },
-  "avatar-03": { emoji: "🦊", hue: 28 },
-  "avatar-04": { emoji: "🦉", hue: 140 },
-  "avatar-05": { emoji: "🐱", hue: 265 },
-  "avatar-06": { emoji: "🐙", hue: 320 },
-}
-
-const presetPathKeys: Record<string, AvatarKey> = {
-  "v1/robot.webp": "avatar-01",
-  "v1/mushroom.webp": "avatar-02",
-  "v1/fox.webp": "avatar-03",
-  "v1/owl.webp": "avatar-04",
-  "v1/astronaut-cat.webp": "avatar-05",
-  "v1/octopus.webp": "avatar-06",
-}
-
-export function avatarPresetUrl(path: string) {
-  const face = avatarFaces[presetPathKeys[path] ?? "avatar-01"]
-  return svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<rect width="256" height="256" fill="hsl(${face.hue}, 70%, 82%)"/>
-<circle cx="128" cy="150" r="96" fill="hsl(${face.hue}, 65%, 64%)"/>
-<text x="128" y="170" font-size="120" text-anchor="middle">${face.emoji}</text>
-</svg>`)
 }
 
 /** A portrait that stands in for a photo a player uploaded as an avatar. */

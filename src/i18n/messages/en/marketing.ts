@@ -16,30 +16,8 @@ export const enMarketingMessages = {
   authView: {
     title: "Sign in to make quizzes",
     body: "Players do not need to sign in. They only need a game code.",
-    emailLabel: "Your email address",
-    emailHint: "For example: name{'@'}gmail.com",
-    sendEmailLink: "Email me a code",
-    sendingLink: "Sending...",
-    noPassword: "We email you a code. You do not need a password.",
-    or: "or",
     continueWithGoogle: "Continue with Google",
     openingGoogle: "Opening Google...",
-    checkTitle: "Check your email",
-    checkBody:
-      "We sent a code to {email}. You can open the email on any phone or computer.",
-    codeLabel: "Type the code from the email",
-    signIn: "Sign in",
-    signingIn: "Signing in...",
-    spamHint:
-      "The email can take a minute. If you do not see it, look in your spam folder. It comes from Pulse Quiz.",
-    linkAlternative:
-      "The email also has a sign-in button. The button works only on this computer.",
-    sendAgain: "Send a new code",
-    useDifferentEmail: "Use a different email",
-    codeError:
-      "That code did not work. Check the email and type the code again, or send a new code.",
-    sendLinkError:
-      "We could not send the email. Check the address and try again.",
     googleError: "Google sign-in did not start. Try again.",
   },
   authCallbackView: {
@@ -47,8 +25,7 @@ export const enMarketingMessages = {
     pendingTitle: "Signing you in...",
     errorTitle: "We could not sign you in",
     pendingBody: "This takes a few seconds.",
-    fallbackError:
-      "The sign-in link did not work. Go back and ask for a new code.",
+    fallbackError: "Google sign-in did not finish. Go back and try again.",
   },
   joinLandingView: {
     legacy: "My game uses an older 6-character code",

@@ -1,125 +1,81 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock(
+  "@/services/api",
+  async () => (await import("@/test/mock-api")).apiModule,
+)
 
 import { restoreAuthSession, signInAnonymously } from "@/lib/authBootstrap"
+import { ApiError } from "@/services/apiError"
+import { lastCall, resetMockApi, setApi, setApiError } from "@/test/mock-api"
+
+beforeEach(() => {
+  resetMockApi()
+})
 
 describe("restoreAuthSession", () => {
   it("adopts an existing session", async () => {
-    const result = await restoreAuthSession({
-      getSession: async () => ({
-        data: {
-          session: {
-            user: {
-              id: "existing-user",
-              email: "host@example.com",
-              is_anonymous: false,
-            },
-          },
-        },
-      }),
+    setApi("GET /auth/get-session", {
+      session: { id: "s" },
+      user: { id: "host", email: "host@example.com", isAnonymous: false },
     })
 
-    expect(result).toEqual({
-      session: {
-        user: {
-          id: "existing-user",
-          email: "host@example.com",
-          is_anonymous: false,
-        },
-      },
-      userId: "existing-user",
+    await expect(restoreAuthSession()).resolves.toEqual({
+      id: "host",
+      email: "host@example.com",
+      isAnonymous: false,
     })
   })
 
   it("reports no user when the browser holds no session", async () => {
-    const result = await restoreAuthSession({
-      getSession: async () => ({ data: { session: null } }),
-    })
-
-    expect(result).toEqual({ session: null, userId: null })
+    setApi("GET /auth/get-session", null)
+    await expect(restoreAuthSession()).resolves.toBeNull()
   })
 })
 
 describe("signInAnonymously", () => {
-  it("returns the session the sign-in created", async () => {
-    const result = await signInAnonymously({
-      getSession: async () => ({ data: { session: null } }),
-      signInAnonymously: async () => ({
-        data: {
-          session: { user: { id: "new-user", is_anonymous: true } },
-          user: { id: "new-user", is_anonymous: true },
-        },
-        error: null,
-      }),
+  it("returns the guest the sign-in created", async () => {
+    setApi("POST /auth/sign-in/anonymous", {
+      token: "t",
+      user: {
+        id: "guest",
+        email: "guest@anonymous.invalid",
+        isAnonymous: true,
+      },
     })
 
-    expect(result).toEqual({
-      session: { user: { id: "new-user", is_anonymous: true } },
-      userId: "new-user",
+    await expect(signInAnonymously()).resolves.toMatchObject({
+      id: "guest",
+      isAnonymous: true,
     })
   })
 
-  it("forwards a captcha token when one is supplied", async () => {
-    const signIn = vi.fn(async () => ({
-      data: {
-        session: { user: { id: "new-user", is_anonymous: true } },
-        user: { id: "new-user", is_anonymous: true },
-      },
-      error: null,
-    }))
+  it("sends the captcha token as the header Better Auth reads", async () => {
+    setApi("POST /auth/sign-in/anonymous", {
+      user: { id: "guest", isAnonymous: true },
+    })
 
-    await signInAnonymously(
-      {
-        getSession: async () => ({ data: { session: null } }),
-        signInAnonymously: signIn,
-      },
-      "captcha-token",
-    )
+    await signInAnonymously("captcha-token")
 
-    expect(signIn).toHaveBeenCalledWith({
-      options: { captchaToken: "captcha-token" },
+    expect(lastCall()?.init.headers).toEqual({
+      "x-captcha-response": "captcha-token",
     })
   })
 
-  it("omits the options object when no captcha token is available", async () => {
-    const signIn = vi.fn(async () => ({
-      data: {
-        session: { user: { id: "new-user", is_anonymous: true } },
-        user: { id: "new-user", is_anonymous: true },
-      },
-      error: null,
-    }))
-
-    await signInAnonymously({
-      getSession: async () => ({ data: { session: null } }),
-      signInAnonymously: signIn,
+  it("re-reads the session when the sign-in returns no user", async () => {
+    setApi("POST /auth/sign-in/anonymous", {})
+    setApi("GET /auth/get-session", {
+      user: { id: "re-read", isAnonymous: true },
     })
 
-    expect(signIn).toHaveBeenCalledWith(undefined)
-  })
-
-  it("falls back to a re-read session when the sign-in omits one", async () => {
-    const result = await signInAnonymously({
-      getSession: async () => ({
-        data: { session: { user: { id: "re-read", is_anonymous: true } } },
-      }),
-      signInAnonymously: async () => ({
-        data: { session: null, user: { id: "re-read", is_anonymous: true } },
-        error: null,
-      }),
-    })
-
-    expect(result.userId).toBe("re-read")
+    await expect(signInAnonymously()).resolves.toMatchObject({ id: "re-read" })
   })
 
   it("throws when the sign-in fails", async () => {
-    await expect(
-      signInAnonymously({
-        getSession: async () => ({ data: { session: null } }),
-        signInAnonymously: async () => ({
-          data: { session: null, user: null },
-          error: new Error("captcha required"),
-        }),
-      }),
-    ).rejects.toThrow("captcha required")
+    setApiError(
+      "POST /auth/sign-in/anonymous",
+      new ApiError(403, "MISSING_RESPONSE", "Captcha required"),
+    )
+    await expect(signInAnonymously()).rejects.toThrow("Captcha required")
   })
 })

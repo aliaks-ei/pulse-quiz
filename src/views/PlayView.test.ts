@@ -28,6 +28,7 @@ describe("live question timing", () => {
     })
     const store = useSessionStore()
     const refresh = vi.spyOn(store, "refreshSession").mockResolvedValue()
+    const resync = vi.spyOn(store, "resyncSession").mockResolvedValue()
     store.snapshot = makeSnapshot({
       session: makeSession({
         phase: "question_active",
@@ -37,7 +38,7 @@ describe("live question timing", () => {
       viewerRole: role,
       currentQuestion: makeLiveQuestion({ correctOptionId: null }),
     })
-    return { view, store, refresh }
+    return { view, store, refresh, resync }
   }
 
   it.each(["host", "player"] as const)(
@@ -59,7 +60,7 @@ describe("live question timing", () => {
     },
   )
 
-  it("locks at expiry, retries early reads and cancels retries when the phase changes", async () => {
+  it("polls while the socket is down and stops when the phase changes", async () => {
     const { view, store, refresh } = open("host")
     try {
       await nextTick()
@@ -67,7 +68,7 @@ describe("live question timing", () => {
       expect(refresh).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(2)
       expect(refresh).toHaveBeenCalledTimes(1)
-      await vi.advanceTimersByTimeAsync(125)
+      await vi.advanceTimersByTimeAsync(250)
       expect(refresh).toHaveBeenCalledTimes(2)
       store.snapshot!.session.phase = "answer_transition"
       await nextTick()
@@ -78,20 +79,21 @@ describe("live question timing", () => {
     }
   })
 
-  it("gives a connected host time to advance and takes over if nothing arrives", async () => {
-    const { view, store, refresh } = open("player")
+  it("waits for the push on a live socket and asks once if it is late", async () => {
+    const { view, store, refresh, resync } = open("player")
     try {
       store.realtimeStatus = "connected"
-      refresh.mockImplementationOnce(async () => {
+      resync.mockImplementationOnce(async () => {
         store.snapshot!.session.phase = "answer_transition"
       })
       await nextTick()
-      await vi.advanceTimersByTimeAsync(5649)
+      await vi.advanceTimersByTimeAsync(5501)
       expect(view.getComponent(QuestionPhase).props("answerLocked")).toBe(true)
+      await vi.advanceTimersByTimeAsync(1498)
+      expect(resync).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2)
+      expect(resync).toHaveBeenCalledTimes(1)
       expect(refresh).not.toHaveBeenCalled()
-      // Cover the full 150–300 ms backup window and the first retry.
-      await vi.advanceTimersByTimeAsync(300)
-      expect(refresh).toHaveBeenCalledTimes(1)
       expect(store.session?.phase).toBe("answer_transition")
     } finally {
       view.unmount()

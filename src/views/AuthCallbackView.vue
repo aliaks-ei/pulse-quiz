@@ -7,7 +7,6 @@ import PageShell from "@/components/layout/PageShell.vue"
 import PageHeader from "@/components/layout/PageHeader.vue"
 import Spinner from "@/components/ui/Spinner.vue"
 import Button from "@/components/ui/Button.vue"
-import { setAppLocale } from "@/i18n"
 import { getUserFacingError } from "@/lib/userFacingError"
 import { normalizeNextPath } from "@/lib/utils"
 import { useAuthStore } from "@/stores/auth"
@@ -24,8 +23,6 @@ const nextPath = computed(() =>
     "/library",
   ),
 )
-
-if (route.query.locale === "ru") setAppLocale("ru")
 
 onMounted(() => {
   void finishSignIn()

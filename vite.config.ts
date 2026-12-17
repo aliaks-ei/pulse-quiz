@@ -6,8 +6,9 @@ import { visualizer } from "rollup-plugin-visualizer"
 
 const shouldAnalyze = process.env.ANALYZE === "true"
 
-// `vite --mode mock` swaps the Supabase client for the in-browser mock
-// backend in src/mocks, so the UI runs without any network services.
+// `vite --mode mock` swaps the API client and the game socket for the
+// in-browser mock backend in src/mocks, so the UI runs with no network
+// services. Otherwise /api goes to the Worker (`wrangler dev` in workers/api).
 const srcDir = fileURLToPath(new URL("./src", import.meta.url))
 
 export default defineConfig(({ mode }) => ({
@@ -27,14 +28,24 @@ export default defineConfig(({ mode }) => ({
   ],
   server: {
     port: 5175,
+    proxy: {
+      "/api": {
+        target: process.env.API_PROXY_TARGET ?? "http://localhost:8787",
+        ws: true,
+      },
+    },
   },
   resolve: {
     alias: [
       ...(mode === "mock"
         ? [
             {
-              find: /^@\/services\/supabase$/,
-              replacement: `${srcDir}/mocks/supabaseClient.ts`,
+              find: /^@\/services\/api$/,
+              replacement: `${srcDir}/mocks/apiClient.ts`,
+            },
+            {
+              find: /^@\/services\/realtime$/,
+              replacement: `${srcDir}/mocks/realtime.ts`,
             },
           ]
         : []),
@@ -51,7 +62,6 @@ export default defineConfig(({ mode }) => ({
               return "motion"
             if (id.includes("qrcode")) return "qrcode"
             if (id.includes("lucide-vue-next")) return "icons"
-            if (id.includes("@supabase")) return "supabase"
             if (
               id.includes("/vue/") ||
               id.includes("/vue-router/") ||

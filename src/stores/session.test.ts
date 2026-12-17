@@ -13,19 +13,18 @@ vi.mock("@/lib/mediaUrl", () => ({ resolveMediaUrls: signMedia }))
 
 const clock = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }))
 const rt = vi.hoisted(() => ({
-  subscribeToSession: vi.fn(),
-  unsubscribe: vi.fn(() => Promise.resolve()),
+  connectSessionSocket: vi.fn(),
+  requestSnapshot: vi.fn(() => true),
+  close: vi.fn(),
 }))
 
 vi.mock("@/services/gameService", () => ({
-  gameService: {
-    getSessionSnapshot: vi.fn(),
-    updateSessionPresence: vi.fn(() => Promise.resolve(null)),
-  },
+  gameService: { getSessionSnapshot: vi.fn() },
+  normalizeSnapshot: (snapshot: unknown) => snapshot,
 }))
 
 vi.mock("@/services/realtime", () => ({
-  subscribeToSession: rt.subscribeToSession,
+  connectSessionSocket: rt.connectSessionSocket,
 }))
 
 vi.mock("@/stores/serverClock", () => ({
@@ -48,31 +47,29 @@ import {
   makeSnapshot,
 } from "@/test/factories"
 import { withTestPinia } from "@/test/pinia"
+import type { SessionSnapshot } from "@/types/domain"
 
 const getSessionSnapshot = gameService.getSessionSnapshot as Mock
-const updateSessionPresence = gameService.updateSessionPresence as Mock
 
-function lastSubscribeArgs() {
-  return rt.subscribeToSession.mock.calls.at(-1) as [
-    string,
-    string | null,
-    {
-      onQuestion: (p: unknown) => void
-      onQuestionChannelStatus: (connected: boolean) => void
-      onSessionChange: (p: unknown) => void
-      onPlayerChange: (p: unknown) => void
-      onAnswerChange: (p: unknown) => void
-    },
-    (status: "connecting" | "connected" | "disconnected") => void,
-  ]
+function socketHandlers() {
+  return rt.connectSessionSocket.mock.calls.at(-1)?.[1] as {
+    onSnapshot: (snapshot: SessionSnapshot, serverTime: number) => void
+    onEnded: () => void
+    onStatusChange: (
+      status: "connecting" | "connected" | "disconnected",
+    ) => void
+  }
 }
 
 describe("session store", () => {
   beforeEach(() => {
     withTestPinia()
     vi.clearAllMocks()
-    rt.subscribeToSession.mockReturnValue(rt.unsubscribe)
-    updateSessionPresence.mockResolvedValue(null)
+    rt.requestSnapshot.mockReturnValue(true)
+    rt.connectSessionSocket.mockReturnValue({
+      requestSnapshot: rt.requestSnapshot,
+      close: rt.close,
+    })
   })
 
   afterEach(() => {
@@ -92,7 +89,7 @@ describe("session store", () => {
   })
 
   describe("loadSession", () => {
-    it("loads a snapshot, populates state, subscribes, and starts the clock", async () => {
+    it("loads a snapshot, opens the socket, and starts the clock", async () => {
       const snap = makeSnapshot({ currentPlayerId: "player-1" })
       getSessionSnapshot.mockResolvedValue(snap)
 
@@ -103,8 +100,8 @@ describe("session store", () => {
       expect(store.session?.id).toBe("session-1")
       expect(store.isLoading).toBe(false)
       expect(clock.start).toHaveBeenCalled()
-      expect(rt.subscribeToSession).toHaveBeenCalledTimes(1)
-      expect(lastSubscribeArgs()[1]).toBe("player-1")
+      expect(rt.connectSessionSocket).toHaveBeenCalledTimes(1)
+      expect(rt.connectSessionSocket.mock.calls[0][0]).toBe("session-1")
 
       store.teardown()
     })
@@ -175,167 +172,120 @@ describe("session store", () => {
     })
   })
 
-  describe("realtime handlers", () => {
-    it("merges an in-place player score update and re-ranks the leaderboard", async () => {
-      const snap = makeSnapshot({
-        currentPlayerId: "player-1",
-        players: [
-          makePlayer({ id: "player-1", score: 0 }),
-          makePlayer({ id: "player-2", score: 10 }),
-        ],
-        leaderboard: [
-          makeLeaderboardEntry({ playerId: "player-2", score: 10, rank: 1 }),
-          makeLeaderboardEntry({ playerId: "player-1", score: 0, rank: 2 }),
-        ],
-      })
-      getSessionSnapshot.mockResolvedValue(snap)
-
-      const store = useSessionStore()
-      await store.loadSession("session-1")
-
-      const [, , handlers] = lastSubscribeArgs()
-      handlers.onPlayerChange({
-        eventType: "UPDATE",
-        new: { id: "player-1", score: 50 },
-      })
-
-      const player = store.players.find((p) => p.id === "player-1")
-      expect(player?.score).toBe(50)
-      expect(store.leaderboard[0].playerId).toBe("player-1")
-      expect(store.leaderboard[0].rank).toBe(1)
-      store.teardown()
-    })
-
-    it("merges a same-phase session row update", async () => {
-      const snap = makeSnapshot({
-        currentPlayerId: "player-1",
-        session: makeSession({
-          phase: "question_active",
-          updatedAt: "2026-04-29T12:00:00.000Z",
-        }),
-      })
-      getSessionSnapshot.mockResolvedValue(snap)
-
-      const store = useSessionStore()
-      await store.loadSession("session-1")
-
-      const [, , handlers] = lastSubscribeArgs()
-      handlers.onSessionChange({
-        eventType: "UPDATE",
-        new: {
-          id: "session-1",
-          phase: "question_active",
-          updated_at: "2026-04-29T12:05:00.000Z",
-        },
-      })
-
-      expect(store.session?.updatedAt).toBe("2026-04-29T12:05:00.000Z")
-      store.teardown()
-    })
-
-    it("updates realtime status from the status callback", async () => {
-      getSessionSnapshot.mockResolvedValue(makeSnapshot())
-      const store = useSessionStore()
-      await store.loadSession("session-1")
-
-      const [, , , onStatus] = lastSubscribeArgs()
-      onStatus("connected")
-      expect(store.realtimeStatus).toBe("connected")
-
-      onStatus("disconnected")
-      expect(store.realtimeStatus).toBe("disconnected")
-      store.teardown()
-    })
-  })
-
-  describe("synchronized questions", () => {
-    const event = {
-      sessionId: "session-1",
-      revision: 3,
-      startedAt: new Date(500).toISOString(),
-      endsAt: new Date(20500).toISOString(),
-      updatedAt: new Date(0).toISOString(),
-      partIndex: 1,
-      partCount: 2,
-      partStart: 1,
-      partEnd: 1,
-      sectionTitle: "Second",
-      question: makeLiveQuestion({
-        id: "next",
-        position: 1,
-        sectionId: "second",
-      }),
-    }
-    const row = {
-      eventType: "UPDATE",
-      new: {
-        id: event.sessionId,
-        phase: "question_active",
-        phase_revision: 3,
-        current_question_index: 1,
-        question_started_at: event.startedAt,
-      },
-    }
+  describe("game socket", () => {
     async function setup() {
       vi.useFakeTimers()
       getSessionSnapshot.mockResolvedValue(
-        makeSnapshot({
-          session: makeSession({ phase: "answer_reveal", phaseRevision: 2 }),
-          submittedOptionId: "previous",
-          submittedPoints: 2,
-          submittedIsCorrect: true,
-        }),
+        makeSnapshot({ session: makeSession({ phaseRevision: 2 }) }),
       )
       const store = useSessionStore()
-      await store.loadSession(event.sessionId)
-      return { store, handlers: lastSubscribeArgs()[2] }
+      await store.loadSession("session-1")
+      return { store, handlers: socketHandlers() }
     }
 
-    it.each(["broadcast", "row"])(
-      "switches atomically with %s first and no extra RPC",
-      async (first) => {
-        const { store, handlers } = await setup()
-        handlers.onQuestionChannelStatus(true)
-        if (first === "row") handlers.onSessionChange(row)
-        handlers.onQuestion(event)
-        if (first === "broadcast") handlers.onSessionChange(row)
-        await vi.advanceTimersByTimeAsync(500)
-        expect(getSessionSnapshot).toHaveBeenCalledTimes(1)
-        expect(store.snapshot).toMatchObject({
-          session: {
-            phaseRevision: 3,
-            currentQuestionIndex: 1,
-            currentSectionId: "second",
-            questionStartedAt: event.startedAt,
-          },
-          currentQuestion: {
-            id: "next",
-            correctOptionId: null,
-            revealText: null,
-          },
-          submittedOptionId: null,
-          submittedPoints: null,
-          submittedIsCorrect: null,
-        })
-        store.teardown()
-      },
-    )
-
-    it("refreshes immediately without Broadcast and ignores old HTTP results", async () => {
-      const { store, handlers } = await setup()
-      handlers.onSessionChange(row)
-      expect(getSessionSnapshot).toHaveBeenCalledTimes(2)
-      handlers.onQuestion(event)
-      await vi.advanceTimersByTimeAsync(500)
-      handlers.onQuestion({
-        ...event,
-        revision: 2,
-        question: makeLiveQuestion({ position: 1 }),
+    function pushed(revision: number, overrides = {}) {
+      return makeSnapshot({
+        session: makeSession({
+          phase: "question_active",
+          phaseRevision: revision,
+          currentQuestionIndex: 1,
+        }),
+        currentQuestion: makeLiveQuestion({ id: `q-${revision}` }),
+        ...overrides,
       })
-      expect(store.currentQuestion?.id).toBe("next")
+    }
+
+    it("applies each pushed snapshot", async () => {
+      const { store, handlers } = await setup()
+
+      handlers.onSnapshot(
+        pushed(3, {
+          players: [makePlayer({ id: "player-1", score: 4 })],
+          leaderboard: [makeLeaderboardEntry({ playerId: "player-1" })],
+        }),
+        0,
+      )
+
+      expect(store.session?.phase).toBe("question_active")
+      expect(store.currentQuestion?.id).toBe("q-3")
+      expect(store.players[0].score).toBe(4)
       store.teardown()
-      handlers.onQuestion(event)
-      expect(store.session).toBeNull()
+    })
+
+    it("drops a snapshot older than the one it holds", async () => {
+      const { store, handlers } = await setup()
+
+      handlers.onSnapshot(pushed(4), 0)
+      handlers.onSnapshot(pushed(3), 0)
+
+      expect(store.currentQuestion?.id).toBe("q-4")
+      store.teardown()
+    })
+
+    it("ignores an HTTP reply that lost the race to a push", async () => {
+      const { store, handlers } = await setup()
+      let reply!: (snapshot: SessionSnapshot) => void
+      getSessionSnapshot.mockReturnValueOnce(
+        new Promise((resolve) => {
+          reply = resolve
+        }),
+      )
+
+      const refresh = store.refreshSession()
+      handlers.onSnapshot(pushed(5), 0)
+      reply(pushed(4))
+      await refresh
+
+      expect(store.currentQuestion?.id).toBe("q-5")
+      store.teardown()
+    })
+
+    it("tracks the socket status", async () => {
+      const { store, handlers } = await setup()
+
+      handlers.onStatusChange("connected")
+      expect(store.realtimeStatus).toBe("connected")
+      handlers.onStatusChange("disconnected")
+      expect(store.realtimeStatus).toBe("disconnected")
+      store.teardown()
+    })
+
+    it("fetches once more when the host ends the game", async () => {
+      const { store, handlers } = await setup()
+      getSessionSnapshot.mockClear()
+
+      handlers.onEnded()
+
+      expect(getSessionSnapshot).toHaveBeenCalledWith("session-1")
+      store.teardown()
+    })
+
+    it("resyncs over the socket while it is up, else over HTTP", async () => {
+      const { store } = await setup()
+      getSessionSnapshot.mockClear()
+
+      await store.resyncSession()
+      expect(rt.requestSnapshot).toHaveBeenCalled()
+      expect(getSessionSnapshot).not.toHaveBeenCalled()
+
+      rt.requestSnapshot.mockReturnValue(false)
+      await store.resyncSession()
+      expect(getSessionSnapshot).toHaveBeenCalledTimes(1)
+      store.teardown()
+    })
+
+    it("fetches after an action only while the socket is down", async () => {
+      const { store, handlers } = await setup()
+      getSessionSnapshot.mockClear()
+
+      handlers.onStatusChange("connected")
+      await store.syncAfterAction()
+      expect(getSessionSnapshot).not.toHaveBeenCalled()
+
+      handlers.onStatusChange("disconnected")
+      await store.syncAfterAction()
+      expect(getSessionSnapshot).toHaveBeenCalledTimes(1)
+      store.teardown()
     })
 
     it("publishes text before media signing and discards late URLs", async () => {
@@ -346,48 +296,33 @@ describe("session store", () => {
           finish = resolve
         }),
       )
-      handlers.onQuestion({
-        ...event,
-        question: {
-          ...event.question,
-          media: { kind: "image", path: "picture" },
-        },
-      })
+
+      handlers.onSnapshot(
+        pushed(3, {
+          currentQuestion: makeLiveQuestion({
+            id: "next",
+            media: { kind: "image", path: "picture" },
+          }),
+        }),
+        0,
+      )
       await vi.advanceTimersByTimeAsync(0)
       expect(signMedia).toHaveBeenCalledWith(["picture"], {
-        sessionId: event.sessionId,
+        sessionId: "session-1",
       })
       expect(store.currentQuestion?.id).toBe("next")
       expect(store.currentQuestion?.media?.publicUrl).toBeUndefined()
-      handlers.onQuestion({
-        ...event,
-        revision: 4,
-        question: { ...event.question, id: "newer", media: null },
-      })
+
+      handlers.onSnapshot(
+        pushed(4, {
+          currentQuestion: makeLiveQuestion({ id: "newer", media: null }),
+        }),
+        0,
+      )
       finish(new Map([["picture", "https://example.test/old"]]))
       await vi.advanceTimersByTimeAsync(0)
       expect(store.currentQuestion?.id).toBe("newer")
       expect(store.currentQuestion?.media).toBeNull()
-      store.teardown()
-    })
-
-    it("recovers a missed broadcast even if an answer event is queued", async () => {
-      const { store, handlers } = await setup()
-      handlers.onQuestionChannelStatus(true)
-      getSessionSnapshot.mockResolvedValue(
-        makeSnapshot({
-          session: makeSession({
-            phase: "question_active",
-            phaseRevision: 3,
-            currentQuestionIndex: 1,
-          }),
-          currentQuestion: event.question,
-        }),
-      )
-      handlers.onSessionChange(row)
-      handlers.onAnswerChange({})
-      await vi.advanceTimersByTimeAsync(61)
-      expect(store.currentQuestion?.id).toBe("next")
       store.teardown()
     })
   })
@@ -400,27 +335,13 @@ describe("session store", () => {
       const store = useSessionStore()
       await store.loadSession("session-1")
 
-      updateSessionPresence.mockClear()
       store.teardown()
 
       expect(store.snapshot).toBeNull()
       expect(store.error).toBeNull()
       expect(clock.stop).toHaveBeenCalled()
-      expect(rt.unsubscribe).toHaveBeenCalled()
-      // Presence is reported as disconnected on teardown.
-      expect(updateSessionPresence).toHaveBeenCalledWith(
-        "session-1",
-        "player-1",
-        false,
-      )
-    })
-  })
-
-  describe("sendPresence", () => {
-    it("is a no-op without an active session", async () => {
-      const store = useSessionStore()
-      await store.sendPresence(true)
-      expect(updateSessionPresence).not.toHaveBeenCalled()
+      expect(rt.close).toHaveBeenCalled()
+      expect(store.realtimeStatus).toBe("disconnected")
     })
   })
 })

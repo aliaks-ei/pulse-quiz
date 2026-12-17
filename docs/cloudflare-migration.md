@@ -122,25 +122,7 @@ own `package.json` and `wrangler.toml`.
 
 ## Frontend changes
 
-- `src/services/supabase.ts` is replaced by `src/services/api.ts`: a fetch
-  wrapper that returns the same error codes, so `UserFacingError` and i18n
-  keep working.
-- `src/services/gameService.ts` keeps its public methods. Only their bodies
-  change.
-- `src/services/realtime.ts` becomes a WebSocket client that feeds the same
-  handlers in `src/stores/session.ts`. Remove the heartbeat timer and the
-  `withBackoff` snapshot retries.
-- `src/stores/auth.ts` uses the Better Auth client (`createAuthClient` with
-  `anonymousClient`). Remove `signInWithMagicLink` and `verifyEmailCode`, and
-  the email-code screens and copy. `src/lib/authBootstrap.ts` keeps its
-  contract with a new client type.
-- Update `src/lib/mediaUrl.ts`: remove the legacy Supabase fallback.
-- `src/components/avatars/avatarPresets.ts` uses static URLs.
-- Mock mode: the Vite alias swaps the new API, auth and socket clients for
-  mocks backed by `src/mocks/engine.ts`, in place of
-  `src/mocks/supabaseClient.ts`.
-- Remove `@supabase/supabase-js`. Update `.env.example`, `README.md`,
-  `AGENTS.md` and the CI workflows. `db.yml` becomes Worker tests on D1.
+Done in phase 5; see there.
 
 ## Data copy
 
@@ -196,7 +178,7 @@ copy.
      3 ms of CPU, against the 10 ms limit.
    - 3b (done): `src/media/routes.ts` signs R2 URLs (2 hours) and takes
      uploads as the raw file body, streamed to R2, with the quota check and
-     the reservation in one statement. Avatars go to `avatars/<id>.webp` in
+     the reservation in one statement. Avatars go to `avatars/<id>.webp` (or `.jpg`) in
      the same bucket, with `bucket_id = 'player-avatars'` on their rows.
      `src/crons.ts` runs the four retention jobs and the media reaper at
      03:10 UTC.
@@ -212,7 +194,7 @@ copy.
    - `src/lib/liveGame.ts` holds the game rules: a port of the Postgres phase
      machine, the session RPCs and the snapshot with its redaction. It has no
      imports, so the Worker compiles it too. The mock imports
-     `revealedThrough` now, and moves to the whole module in phase 5.
+     `revealedThrough`.
    - `workers/api/src/liveSession.ts` is the `LiveSession` object. It keeps
      the game in its own storage, sends each viewer their snapshot over the
      socket after every change, and ends timed phases with an alarm. Clients
@@ -237,9 +219,55 @@ copy.
    - On staging, a three-question game ran on its timers alone. Every phase
      arrived within 0.1 s of its deadline, each snapshot was under 3 KB, and
      D1 had the finished session and its results.
-5. **Frontend switch and mock mode.** Docs and CI. The app's realtime client
-   becomes one socket per viewer that receives `{ type: "snapshot",
-serverTime, snapshot }` or `{ type: "ended" }` and pings every 20 seconds.
+5. **Frontend switch and mock mode (done).**
+   - `src/services/api.ts` calls `/api` with the session cookie and turns
+     `{ error: { code, message } }` into an `ApiError`; services map the codes
+     the app explains (`quiz_changed`, `quiz_in_live_game`, `quiz_not_ready`,
+     `invite_not_found`, `storage_quota_reached`, `file_too_large`) to
+     `UserFacingError`. `gameService` kept its public methods;
+     `updateSessionPresence` is gone, because the socket is the presence.
+   - The auth store calls Better Auth's endpoints with `fetch`
+     (`get-session`, `sign-in/anonymous` with the Turnstile token in
+     `x-captcha-response`, `sign-in/social`, `sign-out`), so the app has no
+     Better Auth client dependency. The email-code screens and copy are gone.
+   - `src/services/realtime.ts` opens one socket per viewer, pings every 20 s,
+     reconnects with backoff, and reconnects at once when the tab comes back
+     or the network returns. Close code 4004 or `{ type: "ended" }` stops it.
+     The session store applies each pushed snapshot when its revision is not
+     older than the one it holds. It no longer merges rows, sends heartbeats,
+     or listens for a question broadcast. After an action it fetches only
+     while the socket is down: the object pushes the change before it
+     answers the request. At a deadline it waits 1.5 s for the push, then
+     asks once over the socket; with the socket down it polls over HTTP.
+   - Media URLs come only from `POST /api/media/urls`; the legacy Supabase
+     fallback is gone. Uploaded avatars resolve through the same route.
+     The six presets are static files in `public/avatars`.
+   - Mock mode aliases `@/services/api` to `src/mocks/apiClient.ts`, which
+     answers the Worker's routes from the existing mock engine with the
+     Worker's error codes, and `@/services/realtime` to a mock socket that
+     pushes snapshots when the engine saves. The engine still has its own
+     copy of the phase rules; moving it onto `src/lib/liveGame.ts` is left
+     for later.
+   - Static files get the security headers from `public/_headers`, without
+     the Supabase origins.
+   - `@supabase/supabase-js` is a dev dependency until phase 8: the
+     migration scripts still use it. `db.yml` keeps testing `supabase/` until
+     it is removed, because Supabase stays the rollback until then; the
+     Worker suite already runs in `quality.yml`.
+   - Found on staging and fixed:
+     - Better Auth sends its errors bare (`{ code, message }`), so
+       `api.ts` reads both shapes.
+     - A deploy replaces the hashed route chunks, and a tab opened before it
+       could not load the next page. `src/main.ts` loads that page fresh,
+       at most once a minute.
+     - iPhone Safari cannot encode WebP from a canvas and returned a PNG,
+       which the avatar check refused (Supabase did the same). The app now
+       falls back to JPEG, and `POST /api/avatars` takes `image/jpeg` too,
+       stored as `avatars/<id>.jpg`.
+   - Tested on staging with a phone as a guest: Turnstile, joining, the
+     lobby, two games to the results, a JPEG avatar, a question picture,
+     ending a game and trashing the quiz. If Turnstile cannot finish in
+     20 s, the join page stays blank, as it did on Supabase.
 6. **Staging rehearsal.** Copy production data to staging again. Each host
    signs in with Google and checks their quiz list. Play one full game on 3 or
    more devices, including a reload in the middle of the game and a pause and

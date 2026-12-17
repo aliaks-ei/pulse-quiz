@@ -54,6 +54,14 @@ function webp() {
   return bytes
 }
 
+// A 64x48 baseline JPEG header: SOI, an APP0 segment, then SOF0.
+function jpeg() {
+  return new Uint8Array([
+    0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xc0, 0x00, 0x11,
+    0x08, 0x00, 0x30, 0x00, 0x40, 0x03,
+  ])
+}
+
 function upload(jar: CookieJar, path: string, bytes: Uint8Array, type: string) {
   return call(path, jar, {
     method: path === "/api/avatars" ? "POST" : "PUT",
@@ -247,7 +255,25 @@ describe("avatars", () => {
     expect((await ask(stranger)).status).toBe(403)
   })
 
-  it("refuses an image that is not a WebP", async () => {
+  it("takes a JPEG avatar from a browser that cannot encode WebP", async () => {
+    const guest = await guestJar()
+
+    const response = await upload(
+      guest.jar,
+      "/api/avatars",
+      jpeg(),
+      "image/jpeg",
+    )
+    const avatar = (await response.json()) as Json
+
+    expect(response.status).toBe(200)
+    expect(avatar.objectPath).toBe(`avatars/${avatar.id}.jpg`)
+    expect(
+      (await env.QUESTION_MEDIA.head(avatar.objectPath))?.httpMetadata,
+    ).toMatchObject({ contentType: "image/jpeg" })
+  })
+
+  it("refuses an image that is not what it claims to be", async () => {
     const guest = await guestJar()
 
     const response = await upload(

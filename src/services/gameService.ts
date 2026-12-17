@@ -1,5 +1,4 @@
 import { parseCover } from "@/lib/quizCover"
-import { serverNow } from "@/stores/serverClock"
 import { normalizeAvatarImage } from "@/lib/avatarUpload"
 import { UserFacingError } from "@/lib/userFacingError"
 import { detectMediaKind } from "@/lib/mediaKind"
@@ -10,7 +9,7 @@ import {
   resolveMediaUrls,
   type MediaUrlOptions,
 } from "@/lib/mediaUrl"
-import { supabase } from "@/services/supabase"
+import { apiRequest, isApiError } from "@/services/api"
 import type {
   GameQuestionRow,
   GameSectionRow,
@@ -100,48 +99,25 @@ function formatMegabytes(bytes: number) {
   return Math.round(bytes / 1024 / 1024)
 }
 
-// Keep quota details available to the translated error and preserve the
-// function's diagnostic text for debugging other failures.
-async function readFunctionError(error: unknown): Promise<Error> {
-  const fallback =
-    error instanceof Error ? error : new Error("Media upload failed.")
-  const response = (error as { context?: unknown } | null)?.context
-  if (!(response instanceof Response)) return fallback
-
-  let body: {
-    error?: unknown
-    usedBytes?: unknown
-    limitBytes?: unknown
-  } = {}
-
-  try {
-    body = await response.clone().json()
-  } catch {
-    return fallback
-  }
-
-  if (
-    response.status === 409 &&
-    typeof body.usedBytes === "number" &&
-    typeof body.limitBytes === "number"
-  ) {
-    const used = formatMegabytes(body.usedBytes)
-    const limit = formatMegabytes(body.limitBytes)
+// Turns the upload errors the app explains into translated ones, with the
+// quota numbers the message needs.
+function uploadError(error: unknown): unknown {
+  if (isApiError(error, "storage_quota_reached")) {
+    const used = formatMegabytes(Number(error.details.usedBytes) || 0)
+    const limit = formatMegabytes(Number(error.details.limitBytes) || 0)
     return new UserFacingError(
       "gameBuilderView.storageQuotaError",
       `Storage quota reached: ${used} MB of ${limit} MB used. Remove some media first.`,
       { used, limit },
     )
   }
-
-  if (response.status === 413) {
+  if (isApiError(error, "file_too_large")) {
     return new UserFacingError(
       "gameBuilderView.mediaSizeError",
       "Media files must be 25 MB or smaller.",
     )
   }
-
-  return typeof body.error === "string" ? new Error(body.error) : fallback
+  return error
 }
 
 // Question media lives in a private bucket, so a row carries a path and the
@@ -376,30 +352,14 @@ function normalizePastSessionRecord(row: PastSessionRow): PastSessionSummary {
   }
 }
 
-// Classifies the "invite code is invalid / no longer joinable" failure from
-// get_invite_session_summary. Supabase raises it as a Postgres error object
-// (code P0001), but some callers see it re-thrown as a plain Error, so both
-// shapes are handled here in one place.
+// Classifies the "invite code is invalid / no longer joinable" failure. The
+// service re-throws the API's invite_not_found as a plain Error, and callers
+// that reach the API directly see the ApiError itself.
 export function isInvalidInviteError(error: unknown): boolean {
   if (error instanceof Error && error.message === "Invalid invite code") {
     return true
   }
-
-  if (typeof error !== "object" || error === null) return false
-
-  const inviteError = error as {
-    code?: unknown
-    message?: unknown
-    status?: unknown
-  }
-  const status = Number(inviteError.status)
-  const code = typeof inviteError.code === "string" ? inviteError.code : null
-  const message =
-    typeof inviteError.message === "string" ? inviteError.message : ""
-
-  return (
-    status === 400 || (code === "P0001" && /invalid invite code/i.test(message))
-  )
+  return isApiError(error, "invite_not_found")
 }
 
 export function normalizeSnapshot(snapshot: SessionSnapshot): SessionSnapshot {
@@ -428,61 +388,43 @@ export function normalizeSnapshot(snapshot: SessionSnapshot): SessionSnapshot {
   }
 }
 
+const json = (value: unknown) => ({ method: "POST", json: value })
+
 export const gameService = {
   async listGames() {
-    const { data, error } = await supabase
-      .from("games_with_questions")
-      .select("*")
-      .is("deleted_at", null)
-      .order("updated_at", { ascending: false })
-
-    if (error) throw error
-    return normalizeGameRecords((data ?? []) as GameWithQuestionsRow[])
+    const rows = await apiRequest<GameWithQuestionsRow[]>("/games")
+    return normalizeGameRecords(rows)
   },
 
   async getGame(gameId: string) {
-    const { data, error } = await supabase
-      .from("games_with_questions")
-      .select("*")
-      .eq("id", gameId)
-      .is("deleted_at", null)
-      .single()
-
-    if (error) throw error
-    const [game] = await normalizeGameRecords([data as GameWithQuestionsRow])
+    const row = await apiRequest<GameWithQuestionsRow>(
+      `/games/${encodeURIComponent(gameId)}`,
+    )
+    const [game] = await normalizeGameRecords([row])
     return game
   },
 
   async listOwnedGameStatuses(
     options: { limit?: number; offset?: number } = {},
   ): Promise<GameStatusSummary[]> {
-    const { data, error } = await supabase.rpc("list_owned_games_with_status", {
-      p_limit: options.limit ?? 50,
-      p_offset: options.offset ?? 0,
+    const rows = await apiRequest<GameStatusRow[]>("/games/status", {
+      query: { limit: options.limit ?? 50, offset: options.offset ?? 0 },
     })
-
-    if (error) throw error
-    return (data ?? []).map(normalizeGameStatusRecord)
+    return rows.map(normalizeGameStatusRecord)
   },
 
   async getGameStatus(gameId: string) {
-    const { data, error } = await supabase.rpc("get_owned_game_status", {
-      p_game_id: gameId,
-    })
-
-    if (error) throw error
-    const row = Array.isArray(data) ? data[0] : data
-    return row ? normalizeGameStatusRecord(row as GameStatusRow) : null
+    const rows = await apiRequest<GameStatusRow[]>(
+      `/games/${encodeURIComponent(gameId)}/status`,
+    )
+    return rows[0] ? normalizeGameStatusRecord(rows[0]) : null
   },
 
   async listPastSessions(options: { limit?: number; offset?: number } = {}) {
-    const { data, error } = await supabase.rpc("list_past_sessions", {
-      p_limit: options.limit ?? 25,
-      p_offset: options.offset ?? 0,
+    const rows = await apiRequest<PastSessionRow[]>("/past-sessions", {
+      query: { limit: options.limit ?? 25, offset: options.offset ?? 0 },
     })
-
-    if (error) throw error
-    return (data ?? []).map(normalizePastSessionRecord)
+    return rows.map(normalizePastSessionRecord)
   },
 
   // Saves the whole quiz, finished or not, and creates it on the first call.
@@ -522,35 +464,38 @@ export const gameService = {
         })),
     }))
 
-    const { data, error } = await supabase.rpc("save_game", {
-      p_game_id: game.id,
-      p_game: {
-        title: game.title,
-        coverKey: game.coverKey ?? null,
-        primaryLocale: game.primaryLocale,
-        titleI18n: denormalizeI18nMap(game.titleI18n),
-        defaultQuestionPoints: game.defaultQuestionPoints,
-        defaultSectionIntermissionSeconds:
-          game.defaultSectionIntermissionSeconds,
-        defaultAnswerRevealSeconds: game.defaultAnswerRevealSeconds,
-        manualQuestionAdvance: game.manualQuestionAdvance,
-        sections,
-      },
-      p_base_revision: options.baseRevision ?? null,
-      p_editor_id: options.editorId ?? null,
-    })
-
-    if (error) {
-      if (/in a live game/i.test(error.message ?? "")) {
+    try {
+      const saved = await apiRequest<{ id: string; revision: number }>(
+        `/games/${encodeURIComponent(game.id)}`,
+        {
+          method: "PUT",
+          json: {
+            game: {
+              title: game.title,
+              coverKey: game.coverKey ?? null,
+              primaryLocale: game.primaryLocale,
+              titleI18n: denormalizeI18nMap(game.titleI18n),
+              defaultQuestionPoints: game.defaultQuestionPoints,
+              defaultSectionIntermissionSeconds:
+                game.defaultSectionIntermissionSeconds,
+              defaultAnswerRevealSeconds: game.defaultAnswerRevealSeconds,
+              manualQuestionAdvance: game.manualQuestionAdvance,
+              sections,
+            },
+            baseRevision: options.baseRevision ?? null,
+            editorId: options.editorId ?? null,
+          },
+        },
+      )
+      return { id: saved.id, revision: saved.revision }
+    } catch (error) {
+      if (isApiError(error, "quiz_in_live_game")) {
         throw new UserFacingError(
           "gameBuilderView.liveGameSaveError",
           error.message,
         )
       }
-      if (
-        error.code === "PT409" ||
-        /changed in another window/i.test(error.message ?? "")
-      ) {
+      if (isApiError(error, "quiz_changed")) {
         throw new UserFacingError(
           "gameBuilderView.conflictError",
           error.message,
@@ -558,56 +503,44 @@ export const gameService = {
       }
       throw error
     }
-
-    const saved = data as { id: string; revision: number }
-    return { id: saved.id, revision: saved.revision }
   },
 
   async setGamePrimaryLocale(gameId: string, locale: AppLocale) {
-    const { error } = await supabase.rpc("set_game_primary_locale", {
-      p_game_id: gameId,
-      p_locale: locale,
+    await apiRequest(`/games/${encodeURIComponent(gameId)}/primary-locale`, {
+      method: "PUT",
+      json: { locale },
     })
-
-    if (error) throw error
   },
 
   async deleteGame(gameId: string) {
-    const { data, error } = await supabase.rpc("move_game_to_trash", {
-      p_game_id: gameId,
-    })
-
-    if (error) throw error
-    return data as { trashed: boolean }
+    return apiRequest<{ trashed: boolean }>(
+      `/games/${encodeURIComponent(gameId)}/trash`,
+      json({}),
+    )
   },
 
   async restoreGame(gameId: string) {
-    const { data, error } = await supabase.rpc("restore_game_from_trash", {
-      p_game_id: gameId,
-    })
-
-    if (error) throw error
-    return data as { restored: boolean }
+    return apiRequest<{ restored: boolean }>(
+      `/games/${encodeURIComponent(gameId)}/restore`,
+      json({}),
+    )
   },
 
   async getMyEntitlements() {
-    const { data, error } = await supabase.rpc("get_my_entitlements")
-    if (error) throw error
-    return data as {
+    return apiRequest<{
       planKey: string
       maxActiveRoomsPerAccount: number | null
       maxPlayersPerRoom: number | null
       maxStorageBytes: number | null
       usedStorageBytes: number
-    }
+    }>("/me/entitlements")
   },
 
   async cancelSession(sessionId: string) {
-    const { error } = await supabase.rpc("cancel_session", {
-      p_session_id: sessionId,
-    })
-
-    if (error) throw error
+    await apiRequest(
+      `/sessions/${encodeURIComponent(sessionId)}/cancel`,
+      json({}),
+    )
   },
 
   async uploadQuestionMedia(file: File) {
@@ -615,21 +548,17 @@ export const gameService = {
 
     const kind = detectMediaKind(file)
     const dimensions = await readMediaDimensions(file, { kind })
-    const body = new FormData()
-    body.append("file", file, file.name)
-    if (dimensions) {
-      body.append("width", String(dimensions.width))
-      body.append("height", String(dimensions.height))
+
+    let asset: Partial<UploadedQuestionMedia> | undefined
+    try {
+      asset = await apiRequest<Partial<UploadedQuestionMedia>>(
+        "/media/upload",
+        { method: "PUT", body: file, query: { ...dimensions } },
+      )
+    } catch (error) {
+      throw uploadError(error)
     }
 
-    const { data, error } = await supabase.functions.invoke(
-      "upload-question-media",
-      { body },
-    )
-
-    if (error) throw await readFunctionError(error)
-
-    const asset = data as Partial<UploadedQuestionMedia> | null
     if (!asset?.path || !asset.kind) {
       throw new Error("Media upload returned an invalid response.")
     }
@@ -651,25 +580,16 @@ export const gameService = {
 
     // The browser cannot reach R2. Marking the asset frees the account's quota
     // now and hands the object itself to the reaper.
-    const { error } = await supabase.rpc("schedule_media_deletion", {
-      p_paths: paths,
-    })
-
-    if (error) throw error
+    await apiRequest("/media/schedule-deletion", json({ paths }))
   },
 
   async uploadPlayerAvatar(file: File): Promise<UploadedAvatarAsset> {
     const normalizedFile = await normalizeAvatarImage(file)
-    const body = new FormData()
-    body.append("avatar", normalizedFile, normalizedFile.name)
-
-    const { data, error } = await supabase.functions.invoke("upload-avatar", {
-      body,
+    const asset = await apiRequest<Partial<UploadedAvatarAsset>>("/avatars", {
+      method: "POST",
+      body: normalizedFile,
     })
 
-    if (error) throw error
-
-    const asset = data as Partial<UploadedAvatarAsset> | null
     if (!asset?.id || !asset.objectPath) {
       throw new Error("Avatar upload returned an invalid response.")
     }
@@ -678,135 +598,98 @@ export const gameService = {
   },
 
   async listPlayerAvatars(): Promise<UploadedAvatarAsset[]> {
-    const { data, error } = await supabase
-      .from("media_assets")
-      .select("id, object_path")
-      .eq("bucket_id", "player-avatars")
-      .eq("status", "ready")
-      .order("created_at", { ascending: false })
-      .limit(10)
-
-    if (error) throw error
-
-    return (data ?? []).flatMap((asset) => {
-      if (
-        !asset ||
-        typeof asset.id !== "string" ||
-        typeof asset.object_path !== "string"
-      ) {
-        return []
-      }
-
-      return [{ id: asset.id, objectPath: asset.object_path }]
-    })
+    return apiRequest<UploadedAvatarAsset[]>("/avatars")
   },
 
   async startSession(gameId: string) {
-    const { data, error } = await supabase.rpc("create_live_session", {
-      p_game_id: gameId,
-    })
-
-    if (error) {
-      if (/not finished/i.test(error.message ?? "")) {
+    try {
+      return await apiRequest<StartSessionResult>("/sessions", json({ gameId }))
+    } catch (error) {
+      if (isApiError(error, "quiz_not_ready")) {
         throw new UserFacingError("gameManageView.notReadyError", error.message)
       }
       throw error
     }
-    return data as StartSessionResult
   },
 
   async getInviteSessionSummary(inviteCode: string) {
-    const { data, error } = await supabase.rpc("get_invite_session_summary", {
-      p_invite_code: inviteCode,
-    })
-
-    if (error) throw error
-    // An unknown code returns null so the server can count the attempt.
-    if (!data) throw new Error("Invalid invite code")
-    return data as InviteSessionSummary
+    try {
+      return await apiRequest<InviteSessionSummary>(
+        `/invites/${encodeURIComponent(inviteCode.trim())}`,
+      )
+    } catch (error) {
+      if (isApiError(error, "invite_not_found")) {
+        throw new Error("Invalid invite code")
+      }
+      throw error
+    }
   },
 
   async joinSession(payload: JoinSessionPayload) {
-    const { data, error } = await supabase.rpc("join_or_resume_session", {
-      p_invite_code: payload.inviteCode,
-      p_display_name: payload.displayName,
-      p_avatar_key: payload.avatarKey,
-      p_resume_player_id: payload.resumePlayerId ?? null,
-      p_avatar_asset_id: payload.avatarAssetId ?? null,
-    })
-
-    if (error) throw error
-    if (!data) throw new Error("Invalid invite code")
-    return normalizeSnapshot(data as SessionSnapshot)
+    try {
+      const snapshot = await apiRequest<SessionSnapshot>(
+        "/sessions/join",
+        json({
+          inviteCode: payload.inviteCode,
+          displayName: payload.displayName,
+          avatarKey: payload.avatarKey,
+          resumePlayerId: payload.resumePlayerId ?? null,
+          avatarAssetId: payload.avatarAssetId ?? null,
+        }),
+      )
+      return normalizeSnapshot(snapshot)
+    } catch (error) {
+      if (isApiError(error, "invite_not_found")) {
+        throw new Error("Invalid invite code")
+      }
+      throw error
+    }
   },
 
   async getServerTime() {
-    const { data, error } = await supabase.rpc("get_server_time")
-    if (error) throw error
-    return Number(data)
+    const { now } = await apiRequest<{ now: number }>("/time")
+    return Number(now)
   },
 
   async getSessionSnapshot(sessionId: string) {
-    const { data, error } = await supabase.rpc("get_session_snapshot", {
-      p_session_id: sessionId,
-    })
-
-    if (error) throw error
-    return normalizeSnapshot(data as SessionSnapshot)
+    const snapshot = await apiRequest<SessionSnapshot>(
+      `/sessions/${encodeURIComponent(sessionId)}`,
+    )
+    return normalizeSnapshot(snapshot)
   },
 
   async startGameplay(sessionId: string) {
-    const { error } = await supabase.rpc("start_gameplay", {
-      p_session_id: sessionId,
-    })
-    if (error) throw error
+    await apiRequest(
+      `/sessions/${encodeURIComponent(sessionId)}/start`,
+      json({}),
+    )
   },
 
   async hostAdvanceSessionPhase(sessionId: string, expectedPhase?: string) {
-    const { error } = await supabase.rpc("host_advance_session_phase", {
-      p_session_id: sessionId,
-      p_expected_phase: expectedPhase ?? null,
-    })
-    if (error) throw error
+    await apiRequest(
+      `/sessions/${encodeURIComponent(sessionId)}/advance`,
+      json({ expectedPhase: expectedPhase ?? null }),
+    )
   },
 
   async pauseSessionFlow(sessionId: string) {
-    const { error } = await supabase.rpc("pause_session_flow", {
-      p_session_id: sessionId,
-    })
-    if (error) throw error
+    await apiRequest(
+      `/sessions/${encodeURIComponent(sessionId)}/pause`,
+      json({}),
+    )
   },
 
   async resumeSessionFlow(sessionId: string) {
-    const { error } = await supabase.rpc("resume_session_flow", {
-      p_session_id: sessionId,
-    })
-    if (error) throw error
+    await apiRequest(
+      `/sessions/${encodeURIComponent(sessionId)}/resume`,
+      json({}),
+    )
   },
 
   async submitAnswer(sessionId: string, questionId: string, optionId: string) {
-    const { error } = await supabase.rpc("submit_answer", {
-      p_session_id: sessionId,
-      p_question_id: questionId,
-      p_option_id: optionId,
-      p_client_submitted_at_ms: serverNow(),
-    })
-
-    if (error) throw error
-  },
-
-  async updateSessionPresence(
-    sessionId: string,
-    playerId?: string | null,
-    isConnected = true,
-  ) {
-    const { data, error } = await supabase.rpc("update_session_presence", {
-      p_session_id: sessionId,
-      p_player_id: playerId ?? null,
-      p_is_connected: isConnected,
-    })
-
-    if (error) throw error
-    return data as string | null
+    await apiRequest(
+      `/sessions/${encodeURIComponent(sessionId)}/answer`,
+      json({ questionId, optionId }),
+    )
   },
 }
